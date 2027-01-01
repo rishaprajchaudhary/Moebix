@@ -439,7 +439,7 @@ void HttpServer::handle_client(intptr_t sock) {
             safe_default_model = std::filesystem::path(cfg_.default_model).stem().string();
         }
         std::ostringstream oss;
-        oss << "{\"status\":\"ok\",\"version\":\"1.0.1\",\"active_model\":\"" << json_escape(models_.active_model_id())
+        oss << "{\"status\":\"ok\",\"version\":\"1.0.2\",\"active_model\":\"" << json_escape(models_.active_model_id())
             << "\",\"default_model\":\"" << json_escape(safe_default_model) << "\""
             << ",\"default_thinking\":" << (cfg_.default_params.enable_thinking ? "true" : "false")
             << ",\"default_verify_mode\":\"" << json_escape(cfg_.default_params.verify_mode) << "\""

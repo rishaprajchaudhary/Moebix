@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: "Chaudhary"
     given-names: "Rishap Raj"
-version: "1.0"
-date-released: "2027-01-01"
+version: "1.0.2"
+date-released: "2027-01-02"
 doi: "10.6084/m9.figshare.35536444"
 identifiers:
   - type: doi

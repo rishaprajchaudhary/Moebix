@@ -365,7 +365,7 @@ void print_banner(const LoopedEngine & eng, const std::string & model_id,
     const std::string rule = make_rule(68);
 
     print_wordmark();
-    std::printf("  %sExternal LoopMoE Inference Engine%s  %s%s%s  %sv1.0.1%s  %s%s%s  %sNorm-Matched RK2 (R=2)%s\n",
+    std::printf("  %sExternal LoopMoE Inference Engine%s  %s%s%s  %sv1.0.2%s  %s%s%s  %sNorm-Matched RK2 (R=2)%s\n",
                 c_dim(), c_reset(), c_dim(), kDot, c_reset(),
                 c_em(), c_reset(), c_dim(), kDot, c_reset(),
                 c_cobalt(), c_reset());
