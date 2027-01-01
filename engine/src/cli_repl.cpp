@@ -54,14 +54,75 @@ void sigint_handler(int) {
 
 bool g_ansi_enabled = false;
 
-const char * c_reset()  { return g_ansi_enabled ? "\033[0m" : ""; }
-const char * c_bold()   { return g_ansi_enabled ? "\033[1m" : ""; }
-const char * c_dim()    { return g_ansi_enabled ? "\033[2m" : ""; }
-const char * c_dimit()  { return g_ansi_enabled ? "\033[2;3m" : ""; }
-const char * c_cobalt() { return g_ansi_enabled ? "\033[38;5;75m" : ""; }
-const char * c_em()     { return g_ansi_enabled ? "\033[38;5;42m" : ""; }
-const char * c_amber()  { return g_ansi_enabled ? "\033[38;5;214m" : ""; }
-const char * c_err()    { return g_ansi_enabled ? "\033[38;5;203m" : ""; }
+const char * c_reset()    { return g_ansi_enabled ? "\033[0m" : ""; }
+const char * c_bold()     { return g_ansi_enabled ? "\033[1m" : ""; }
+const char * c_bright()   { return g_ansi_enabled ? "\033[1;97m" : ""; }
+const char * c_dim()      { return g_ansi_enabled ? "\033[2m" : ""; }
+const char * c_dimit()    { return g_ansi_enabled ? "\033[2;3m" : ""; }
+const char * c_slate()    { return g_ansi_enabled ? "\033[38;5;242m" : ""; }
+const char * c_cobalt()   { return g_ansi_enabled ? "\033[38;5;75m" : ""; }
+const char * c_cobalt_b() { return g_ansi_enabled ? "\033[1;38;5;75m" : ""; }
+const char * c_cobalt_s() { return g_ansi_enabled ? "\033[38;5;68m" : ""; }
+const char * c_em()       { return g_ansi_enabled ? "\033[38;5;42m" : ""; }
+const char * c_amber()    { return g_ansi_enabled ? "\033[38;5;214m" : ""; }
+const char * c_err()      { return g_ansi_enabled ? "\033[38;5;203m" : ""; }
+
+// Pure 7-bit-ASCII-source UTF-8 box/symbol constants (portable across MSVC, GCC, Clang).
+constexpr const char * kBlk  = "\xE2\x96\x88"; // █
+constexpr const char * kDot  = "\xC2\xB7";     // ·
+constexpr const char * kTL   = "\xE2\x95\x94"; // ╔
+constexpr const char * kTR   = "\xE2\x95\x97"; // ╗
+constexpr const char * kBL   = "\xE2\x95\x9A"; // ╚
+constexpr const char * kBR   = "\xE2\x95\x9D"; // ╝
+constexpr const char * kH    = "\xE2\x95\x90"; // ═
+constexpr const char * kV    = "\xE2\x95\x91"; // ║
+constexpr const char * kRTop = "\xE2\x95\xAD\xE2\x94\x80"; // ╭─
+constexpr const char * kRMid = "\xE2\x94\x82"; // │
+constexpr const char * kRBot = "\xE2\x95\xB0\xE2\x94\x80"; // ╰─
+constexpr const char * kDash = "\xE2\x94\x80"; // ─
+constexpr const char * kRho  = "\xCF\x81";     // ρ
+constexpr const char * kMul  = "\xC3\x97";     // ×
+constexpr const char * kArr  = "\xE2\x9D\xAF"; // ❯
+
+std::string make_rule(int n) {
+    std::string r;
+    r.reserve((size_t) n * 3);
+    for (int i = 0; i < n; i++) r += kDash;
+    return r;
+}
+
+void print_wordmark() {
+    // Hand-aligned 6-row isometric shadow MOEBIX wordmark (52 cols; X accented in Moebix cobalt).
+    static constexpr const char * kRows[6] = {
+        "###>   ###>  ######>  #######> ######>  ##> XX>  XX>",
+        "####> ####| ##+===##> ##+====/ ##+==##> ##| <XX>XX+/",
+        "##+####+##| ##|   ##| #####>   ######+/ ##|  <XXX+/ ",
+        "##|<##+/##| ##|   ##| ##+==/   ##+==##> ##|  XX+XX> ",
+        "##| <=/ ##| <######+/ #######> ######+/ ##| XX+/ XX>",
+        "<=/     <=/  <=====/  <======/ <=====/  <=/ <=/  <=/"
+    };
+    constexpr int kXStartCol = 44; // column where 'X' starts for cobalt shadow tinting
+    std::printf("\n");
+    for (const char * row : kRows) {
+        std::printf("  ");
+        for (int col = 0; row[col] != '\0'; col++) {
+            const char ch = row[col];
+            const char * sh = (col >= kXStartCol) ? c_cobalt_s() : c_slate();
+            switch (ch) {
+                case '#': std::printf("%s%s%s", c_bright(),   kBlk, c_reset()); break;
+                case 'X': std::printf("%s%s%s", c_cobalt_b(), kBlk, c_reset()); break;
+                case '+': std::printf("%s%s%s", sh, kTL, c_reset()); break;
+                case '>': std::printf("%s%s%s", sh, kTR, c_reset()); break;
+                case '<': std::printf("%s%s%s", sh, kBL, c_reset()); break;
+                case '/': std::printf("%s%s%s", sh, kBR, c_reset()); break;
+                case '=': std::printf("%s%s%s", sh, kH,  c_reset()); break;
+                case '|': std::printf("%s%s%s", sh, kV,  c_reset()); break;
+                default:  std::fputc(ch, stdout); break;
+            }
+        }
+        std::printf("\n");
+    }
+}
 
 std::string trim_ws(const std::string & s) {
     size_t a = 0, b = s.size();
@@ -73,17 +134,17 @@ std::string trim_ws(const std::string & s) {
 std::string render_core_bar(int n_layer, int s, int e) {
     if (n_layer <= 0) return "[]";
     const int width = std::min(n_layer, 36);
-    std::string bar = "[";
+    std::string bar = std::string(c_dim()) + "[" + c_reset();
     for (int i = 0; i < width; i++) {
         int l = (i * n_layer) / width;
         bool core = (l >= s && l <= e);
         if (core) {
-            bar += g_ansi_enabled ? "\033[38;5;75m#\033[0m" : "#";
+            bar += std::string(c_cobalt()) + kBlk + c_reset();
         } else {
-            bar += g_ansi_enabled ? "\033[2m.\033[0m" : ".";
+            bar += std::string(c_dim()) + kDot + c_reset();
         }
     }
-    bar += "]";
+    bar += std::string(c_dim()) + "]" + c_reset();
     return bar;
 }
 
@@ -144,7 +205,7 @@ public:
         }
         process(true);
         if (in_thought_ && mode_ == Mode::Dim && printed_reason_hdr_) {
-            std::printf("%s\n", c_reset());
+            std::printf("%s\n  %s%s%s\n", c_reset(), c_dim(), kRBot, c_reset());
         } else if (hide_spinner_active_) {
             clear_spinner();
         }
@@ -210,18 +271,18 @@ private:
                 return;
             }
             if (!printed_reason_hdr_) {
-                std::printf("%s  +-- reasoning%s\n  %s", c_dim(), c_reset(), c_dimit());
+                std::printf("  %s%s reasoning%s\n  %s%s%s %s", c_dim(), kRTop, c_reset(), c_dim(), kRMid, c_reset(), c_dimit());
                 printed_reason_hdr_ = true;
             }
             for (char ch : s) {
                 std::fputc(ch, stdout);
-                if (ch == '\n') std::printf("%s  %s", c_reset(), c_dimit());
+                if (ch == '\n') std::printf("%s  %s%s%s %s", c_reset(), c_dim(), kRMid, c_reset(), c_dimit());
             }
             std::fflush(stdout);
         } else {
             if (hide_spinner_active_) clear_spinner();
             if (printed_reason_hdr_ && !printed_answer_hdr_) {
-                std::printf("%s\n%s  +-- answer%s\n", c_reset(), c_dim(), c_reset());
+                std::printf("%s\n  %s%s%s\n\n", c_reset(), c_dim(), kRBot, c_reset());
                 printed_answer_hdr_ = true;
             }
             std::fwrite(s.data(), 1, s.size(), stdout);
@@ -301,65 +362,78 @@ void print_banner(const LoopedEngine & eng, const std::string & model_id,
     const int n_core = std::max(0, T.loop_end - T.loop_start + 1);
     const float rho_disp = T.rho_eff > 1.0f ? T.rho_eff : loop_law_rho_eff(2, moe_sparsity_ratio(M));
     const std::string bar = render_core_bar(M.n_layer, T.loop_start, T.loop_end);
+    const std::string rule = make_rule(68);
 
-    std::printf("\n  %s<>%s  %sMOEBIX%s  %sv1.0.1%s  %sExternal LoopMoE Runtime%s\n",
-                c_cobalt(), c_reset(), c_bold(), c_reset(), c_em(), c_reset(), c_dim(), c_reset());
-    std::printf("  %s--------------------------------------------------------------------%s\n", c_dim(), c_reset());
-    std::printf("  %smodel%s      %s%s%s  %s(%s | %dL | %dE top-%d)%s\n",
-                c_dim(), c_reset(), c_bold(), model_id.c_str(), c_reset(),
-                c_dim(), M.arch.c_str(), M.n_layer, M.n_expert, M.n_expert_used, c_reset());
-    std::printf("  %sloop core%s  %s  RK2 [%d..%d]  %s(%d/%d GPU | beta=%.2f | rho=%.3fx)%s\n",
+    print_wordmark();
+    std::printf("  %sExternal LoopMoE Inference Engine%s  %s%s%s  %sv1.0.1%s  %s%s%s  %sNorm-Matched RK2 (R=2)%s\n",
+                c_dim(), c_reset(), c_dim(), kDot, c_reset(),
+                c_em(), c_reset(), c_dim(), kDot, c_reset(),
+                c_cobalt(), c_reset());
+    std::printf("  %s%s%s\n", c_dim(), rule.c_str(), c_reset());
+    std::printf("  %smodel%s      %s%s%s  %s(%s %s %dL %s %dE top-%d)%s\n",
+                c_dim(), c_reset(), c_bright(), model_id.c_str(), c_reset(),
+                c_dim(), M.arch.c_str(), kDot, M.n_layer, kDot, M.n_expert, M.n_expert_used, c_reset());
+    std::printf("  %sloop core%s  %s  RK2 [%d..%d]  %s(%d/%d GPU %s beta=%.2f %s %s=%.3f%s)%s\n",
                 c_dim(), c_reset(), bar.c_str(), T.loop_start, T.loop_end,
-                c_dim(), T.gpu_loop_layers, n_core, p.loop_rk_beta, rho_disp, c_reset());
-    std::printf("  %smemory%s     VRAM %.2f GiB | RAM %.2f GiB | KV %s (%.0f MiB, %d/%d GPU)\n",
+                c_dim(), T.gpu_loop_layers, n_core, kDot, p.loop_rk_beta, kDot, kRho, rho_disp, kMul, c_reset());
+    std::printf("  %smemory%s     VRAM %.2f GiB %s RAM %.2f GiB %s KV %s (%.0f MiB, %d/%d GPU)\n",
                 c_dim(), c_reset(),
-                T.gpu_weight_bytes / 1073741824.0,
-                T.cpu_weight_bytes / 1073741824.0,
+                T.gpu_weight_bytes / 1073741824.0, kDot,
+                T.cpu_weight_bytes / 1073741824.0, kDot,
                 T.kv_dtype.c_str(), T.kv_bytes / 1048576.0,
                 T.gpu_kv_slots, T.virtual_kv_slots);
-    std::printf("  %smode%s       think=%s (%s) | verify=%s | ctx=%d | max=%d | temp=%.2f\n",
+    std::printf("  %ssession%s    think=%s (%s) %s verify=%s %s ctx=%d %s max=%d %s temp=%.2f\n",
                 c_dim(), c_reset(),
-                p.enable_thinking ? "on" : "off", thought_mode.c_str(),
-                p.verify_mode.c_str(),
-                p.ctx_size > 0 ? p.ctx_size : std::min(M.context_length, 4096),
-                p.n_predict, p.temperature);
-    std::printf("  %s--------------------------------------------------------------------%s\n", c_dim(), c_reset());
-    std::printf("  %s/help  /think  /thought  /verify  /beta  /read <file>  /stats  /regen  /clear  /quit%s\n\n",
-                c_dim(), c_reset());
+                p.enable_thinking ? "on" : "off", thought_mode.c_str(), kDot,
+                p.verify_mode.c_str(), kDot,
+                p.ctx_size > 0 ? p.ctx_size : std::min(M.context_length, 4096), kDot,
+                p.n_predict, kDot, p.temperature);
+    std::printf("  %s%s%s\n", c_dim(), rule.c_str(), c_reset());
+    std::printf("  %s/think%s    toggle reasoning            %s/read <file>%s  attach text/code\n",
+                c_cobalt(), c_dim(), c_cobalt(), c_dim());
+    std::printf("  %s/thought%s  dim | hide | raw            %s/stats%s        LoopMoE telemetry\n",
+                c_cobalt(), c_dim(), c_cobalt(), c_dim());
+    std::printf("  %s/verify%s   off | auto | sc | refine    %s/regen%s        retry last reply\n",
+                c_cobalt(), c_dim(), c_cobalt(), c_dim());
+    std::printf("  %s/beta%s     tune RK2 slope weight       %s/clear%s        reset chat history\n",
+                c_cobalt(), c_dim(), c_cobalt(), c_dim());
+    std::printf("  %s/core%s     set looped core [S..E]      %s/quit%s         exit (Ctrl+C stops gen)%s\n\n",
+                c_cobalt(), c_dim(), c_cobalt(), c_dim(), c_reset());
     std::fflush(stdout);
 }
 
 void print_help() {
-    std::printf("\n%s  Moebix CLI Commands%s\n", c_bold(), c_reset());
-    std::printf("  /think [on|off]           Toggle thinking/reasoning channel\n");
-    std::printf("  /thought [dim|hide|raw]   Control reasoning display in terminal\n");
+    std::printf("\n%s  Moebix CLI Commands%s\n", c_bright(), c_reset());
+    std::printf("  /think [on|off]               Toggle thinking/reasoning channel\n");
+    std::printf("  /thought [dim|hide|raw]       Control reasoning display in terminal\n");
     std::printf("  /verify [off|auto|sc|refine]  Switch 1-Try vs Multi-Branch verification\n");
-    std::printf("  /beta <0.01..0.50>        Tune RK2 midpoint slope weight (default 0.15)\n");
-    std::printf("  /core <S> <E>             Set RK2 looped layer core [S..E] live\n");
-    std::printf("  /temp <0.0..2.0>          Set sampling temperature\n");
-    std::printf("  /max <32..32768>          Set max generated tokens per turn\n");
-    std::printf("  /system <text|clear>      Set or clear system prompt\n");
-    std::printf("  /read <file>              Attach a text/code file (<=512 KiB) to next prompt\n");
-    std::printf("  /stats                    Show detailed LoopMoE telemetry & RK2 layer map\n");
-    std::printf("  /regen                    Regenerate last assistant reply\n");
-    std::printf("  /clear                    Reset conversation history (keeps model in VRAM)\n");
-    std::printf("  /save <file.md>           Save conversation transcript to Markdown\n");
-    std::printf("  /quit                     Exit (Ctrl+C cancels active generation)\n\n");
+    std::printf("  /beta <0.01..0.50>            Tune RK2 midpoint slope weight (default 0.15)\n");
+    std::printf("  /core <S> <E>                 Set RK2 looped layer core [S..E] live\n");
+    std::printf("  /temp <0.0..2.0>              Set sampling temperature\n");
+    std::printf("  /max <32..32768>              Set max generated tokens per turn\n");
+    std::printf("  /system <text|clear>          Set or clear system prompt\n");
+    std::printf("  /read <file>                  Attach a text/code file (<=512 KiB) to next prompt\n");
+    std::printf("  /stats  (/info)               Show detailed LoopMoE telemetry & RK2 layer map\n");
+    std::printf("  /regen                        Regenerate last assistant reply\n");
+    std::printf("  /clear  (/reset)              Reset conversation history (keeps model in VRAM)\n");
+    std::printf("  /save <file.md>               Save conversation transcript to Markdown\n");
+    std::printf("  /quit   (/exit)               Exit (Ctrl+C cancels active generation)\n");
+    std::printf("  %sMulti-line input: end a line with '\\' or wrap a block in '\"\"\"'.%s\n\n", c_dim(), c_reset());
 }
 
 void print_turn_footer(const Telemetry & T, double elapsed_s) {
     const double dtps = T.decode_ms > 0.0 ? (double) T.tokens_decode * 1000.0 / T.decode_ms : 0.0;
-    std::printf("%s  -- %.1f tok/s | %d gen | %d prompt | prefill %.2fs | RK2 [%d..%d] rho=%.2fx | margin %.2f",
-                c_dim(), dtps, T.tokens_decode, T.tokens_prompt,
-                T.prefill_ms / 1000.0, T.loop_start, T.loop_end, T.rho_eff, T.mean_margin);
+    std::printf("%s  %s %.1f tok/s %s %d gen %s %d prompt %s prefill %.2fs %s RK2 [%d..%d] %s=%.2f%s %s margin %.2f",
+                c_dim(), kDash, dtps, kDot, T.tokens_decode, kDot, T.tokens_prompt, kDot,
+                T.prefill_ms / 1000.0, kDot, T.loop_start, T.loop_end, kRho, T.rho_eff, kMul, kDot, T.mean_margin);
     if (T.verify_triggered) {
-        std::printf(" | verified %dx (%.0f%%)", T.verify_branches, T.verify_consensus * 100.0);
+        std::printf(" %s verified %dx (%.0f%%)", kDot, T.verify_branches, T.verify_consensus * 100.0);
     }
     if (T.thought_truncated) {
-        std::printf(" | auto-closed");
+        std::printf(" %s auto-closed", kDot);
     }
     if (elapsed_s > 0.0) {
-        std::printf(" | %.1fs", elapsed_s);
+        std::printf(" %s %.1fs", kDot, elapsed_s);
     }
     std::printf("%s\n\n", c_reset());
     std::fflush(stdout);
@@ -369,22 +443,27 @@ void print_detailed_stats(const LoopedEngine & eng, const Telemetry & T, const E
     const auto & M = eng.meta();
     const int n_core = std::max(0, T.loop_end - T.loop_start + 1);
     const double dtps = T.decode_ms > 0.0 ? (double) T.tokens_decode * 1000.0 / T.decode_ms : 0.0;
-    std::printf("\n%s  Moebix LoopMoE Telemetry%s\n", c_bold(), c_reset());
-    std::printf("  layer map   %s  core=[%d..%d] (%d/%d GPU)\n",
+    std::printf("\n%s  Moebix LoopMoE Telemetry%s\n", c_bright(), c_reset());
+    std::printf("  %slayer map%s   %s  core=[%d..%d] (%d/%d GPU)\n",
+                c_dim(), c_reset(),
                 render_core_bar(M.n_layer, T.loop_start, T.loop_end).c_str(),
                 T.loop_start, T.loop_end, T.gpu_loop_layers, n_core);
-    std::printf("  scaling     active=%.2fB / total=%.2fB | m=%.4f | g_eff=+%.3f | rho_eff=%.3fx\n",
-                T.n_params_active / 1e9, T.n_params_total / 1e9,
-                T.sparsity_m, T.law_gain_geff, T.rho_eff);
-    std::printf("  rk2 config  beta=%.2f | norm_match=%s | decode_margin=%.1f | verify=%s\n",
-                p.loop_rk_beta, p.loop_rk_norm_match ? "on" : "off",
-                p.decode_rk2_margin, p.verify_mode.c_str());
-    std::printf("  memory      GPU=%.2f GiB | Host RAM=%.2f GiB | KV=%s %.0f MiB (%d/%d GPU)\n",
-                T.gpu_weight_bytes / 1073741824.0, T.cpu_weight_bytes / 1073741824.0,
+    std::printf("  %sscaling%s     active=%.2fB / total=%.2fB %s m=%.4f %s g_eff=+%.3f %s %s_eff=%.3f%s\n",
+                c_dim(), c_reset(),
+                T.n_params_active / 1e9, T.n_params_total / 1e9, kDot,
+                T.sparsity_m, kDot, T.law_gain_geff, kDot, kRho, T.rho_eff, kMul);
+    std::printf("  %srk2 config%s  beta=%.2f %s norm_match=%s %s decode_margin=%.1f %s verify=%s\n",
+                c_dim(), c_reset(),
+                p.loop_rk_beta, kDot, p.loop_rk_norm_match ? "on" : "off", kDot,
+                p.decode_rk2_margin, kDot, p.verify_mode.c_str());
+    std::printf("  %smemory%s      GPU=%.2f GiB %s Host RAM=%.2f GiB %s KV=%s %.0f MiB (%d/%d GPU)\n",
+                c_dim(), c_reset(),
+                T.gpu_weight_bytes / 1073741824.0, kDot, T.cpu_weight_bytes / 1073741824.0, kDot,
                 T.kv_dtype.c_str(), T.kv_bytes / 1048576.0, T.gpu_kv_slots, T.virtual_kv_slots);
     if (T.tokens_decode > 0) {
-        std::printf("  last turn   %.1f tok/s | prefill %.1f ms | decode %.1f ms | margin=%.2f | H=%.3f\n",
-                    dtps, T.prefill_ms, T.decode_ms, T.mean_margin, T.mean_entropy);
+        std::printf("  %slast turn%s   %.1f tok/s %s prefill %.1f ms %s decode %.1f ms %s margin=%.2f %s H=%.3f\n",
+                    c_dim(), c_reset(),
+                    dtps, kDot, T.prefill_ms, kDot, T.decode_ms, kDot, T.mean_margin, kDot, T.mean_entropy);
     }
     std::printf("\n");
 }
@@ -408,6 +487,9 @@ void init_console_utf8_ansi() {
 #else
     g_ansi_enabled = IS_TTY(STDOUT_FILENO);
 #endif
+    if (const char * cf = std::getenv("CLICOLOR_FORCE"); cf && *cf && std::strcmp(cf, "0") != 0) {
+        g_ansi_enabled = true;
+    }
     if (const char * nc = std::getenv("NO_COLOR"); nc && *nc) {
         g_ansi_enabled = false;
     }
@@ -524,13 +606,13 @@ int run_interactive_cli(ModelManager & mgr,
 
     std::string line;
     while (!g_exit_req.load()) {
-        std::printf("%smoebix%s %s[%s%s]%s %s>%s ",
-                    c_bold(), c_reset(),
+        std::printf("%smoebix%s %s[%s%s]%s %s%s%s ",
+                    c_bright(), c_reset(),
                     c_dim(),
-                    params.enable_thinking ? "rk2|think" : "rk2",
-                    (params.verify_mode != "off" && params.verify_mode != "none") ? ("|" + params.verify_mode).c_str() : "",
+                    params.enable_thinking ? "rk2 \xC2\xB7 think" : "rk2",
+                    (params.verify_mode != "off" && params.verify_mode != "none") ? (" \xC2\xB7 " + params.verify_mode).c_str() : "",
                     c_reset(),
-                    c_cobalt(), c_reset());
+                    c_cobalt_b(), kArr, c_reset());
         std::fflush(stdout);
 
         if (!std::getline(std::cin, line)) {
@@ -540,6 +622,30 @@ int run_interactive_cli(ModelManager & mgr,
             continue;
         }
         if (g_exit_req.load()) break;
+
+        // Multi-line block input: """ ... """ or trailing backslash continuation
+        if (trim_ws(line) == "\"\"\"") {
+            std::string block, ln;
+            while (!g_exit_req.load()) {
+                std::printf("%s  ... %s", c_dim(), c_reset());
+                std::fflush(stdout);
+                if (!std::getline(std::cin, ln)) break;
+                if (trim_ws(ln) == "\"\"\"") break;
+                if (!block.empty()) block += '\n';
+                block += ln;
+            }
+            line = block;
+        } else {
+            while (!line.empty() && line.back() == '\\') {
+                line.pop_back();
+                std::printf("%s  ... %s", c_dim(), c_reset());
+                std::fflush(stdout);
+                std::string cont;
+                if (!std::getline(std::cin, cont)) break;
+                line += '\n';
+                line += cont;
+            }
+        }
 
         std::string input = trim_ws(line);
         if (input.empty()) continue;
@@ -556,7 +662,7 @@ int run_interactive_cli(ModelManager & mgr,
                 break;
             } else if (cmd == "/help" || cmd == "/?") {
                 print_help();
-            } else if (cmd == "/clear") {
+            } else if (cmd == "/clear" || cmd == "/reset") {
                 history.clear();
                 pending_attachment.clear();
                 std::printf("%s  conversation cleared.%s\n\n", c_dim(), c_reset());
@@ -572,7 +678,7 @@ int run_interactive_cli(ModelManager & mgr,
                     thought_mode = (thought_mode == "dim") ? "hide" : (thought_mode == "hide" ? "raw" : "dim");
                 }
                 std::printf("%s  thought display = %s%s\n\n", c_em(), thought_mode.c_str(), c_reset());
-            } else if (cmd == "/verify") {
+            } else if (cmd == "/verify" || cmd == "/mode") {
                 if (rest == "off" || rest == "none" || rest == "auto" || rest == "sc" || rest == "refine") {
                     params.verify_mode = (rest == "none") ? "off" : rest;
                     std::printf("%s  verify_mode = %s%s\n\n", c_em(), params.verify_mode.c_str(), c_reset());
@@ -652,7 +758,7 @@ int run_interactive_cli(ModelManager & mgr,
                         }
                     }
                 }
-            } else if (cmd == "/stats") {
+            } else if (cmd == "/stats" || cmd == "/info") {
                 print_detailed_stats(*eng, last_tele, params);
             } else if (cmd == "/regen") {
                 if (history.empty()) {
