@@ -10,7 +10,7 @@ Companion to [plan.md](plan.md). Grounded in a full audit of `engine/` (`looped_
 
 ## Reality Check: Current Verified Baseline
 
-Measured honestly on RTX 5050 Laptop GPU (8 GiB VRAM, 24 GiB RAM):
+Measured honestly on a single consumer 8 GB VRAM GPU:
 - **Norm-Matched MoE Layer-Mode RK2** (`rk_beta=0.15`, shared Pass-0 KV, exact multi-turn KV prefix cache, static CUDA Graph decode):
   - **Reasoning ablation vs 1-pass (125 items):** `77/125 (61.6%)` → **`83/125 (66.4%, +4.8%)`**.
   - **Head-to-head coding vs official `llama.cpp` (130 items):** essentially tied (`106/130 = 81.5%` vs `106/130 = 81.5%`; Gemma 4 HE-50 `98%` vs `96%`, GPT-OSS HE-50 `88%` vs `90%`, LCB-15 tied on both).
@@ -119,7 +119,7 @@ Step 2 (P0.5 — General MoE Proof):  [COMPLETED & VERIFIED]
 
 ## Verified Results (P0 + P0.5 — Official Unmodified Benchmarks)
 
-Measured honestly head-to-head on RTX 5050 Laptop GPU (8 GiB VRAM, 24 GiB RAM) against official `llama.cpp` (CUDA0, single-pass, identical GGUF, `ctx=4096`, identical prompts, identical per-pass `max_tokens`: `1024` MATH-500, `768` others) across **399 unmodified official problems × 2 engines = 798 runs** (`MATH-500 n=30`, `GSM8K n=30`, `MMLU-Pro n=33`, `HumanEval n=25`, `LiveCodeBench n=15`):
+Measured honestly head-to-head on a single consumer 8 GB VRAM GPU against official `llama.cpp` (CUDA0, single-pass, identical GGUF, `ctx=4096`, identical prompts, identical per-pass `max_tokens`: `1024` MATH-500, `768` others) across **399 unmodified official problems × 2 engines = 798 runs** (`MATH-500 n=30`, `GSM8K n=30`, `MMLU-Pro n=33`, `HumanEval n=25`, `LiveCodeBench n=15`):
 
 | Model (MoE Family) | MATH-500 | GSM8K | MMLU-Pro | HumanEval | LiveCodeBench | **ALL-5 (n=133)** | **HARD-3 (n=78)** | Decode `tok/s` (`L` vs `E`) | Wall (`E/L`) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ Engine upgrades applied **strictly inside `ext_loop`** (zero modifications to `l
 - Added **100% model-agnostic GGUF `ThinkProtocol` Thinking-Budget Auto-Close** (`engine/src/looped_engine.cpp`, `engine/src/orchestrator/request_scheduler.cpp`) auto-detecting `<|channel>thought`, `<|channel|>analysis`, `<think>`, `[THINK]`, `<thought>` from `chat_template` + prompt tail, reserving `clamp(max_avail/4, 256, 1024)` tokens for final answers while preserving the static CUDA decode graph.
 - Calibrated High-Reasoning confidence gate (`low_frac >= 0.22 || mean_entropy >= 0.28`), added `refine_retry` (`0 ms` prefill) + `>= 512`-token context guard, fixed `server.cpp` JSON `temperature > 0` greedy override, and optimized `sample_token()` (`min_p`-first + `top_k` truncation before softmax).
 
-Measured head-to-head on RTX 5050 Laptop GPU (`8 GiB` VRAM, `ctx=8192`, `T=0.6, top_p=0.95, top_k=40, repeat_penalty=1.0, seed=42`, `max_tokens`: `4096` LCB, `4608` GPQA, `5120` AIME-26, `3584` MMLU-Pro) against untouched stock `llama-server.exe --reasoning on` (default `--reasoning-budget -1`) across **`234` unmodified official problems × `2` engines = `468` runs**:
+Measured head-to-head on a single consumer `8 GB` VRAM GPU (`ctx=8192`, `T=0.6, top_p=0.95, top_k=40, repeat_penalty=1.0, seed=42`, `max_tokens`: `4096` LCB, `4608` GPQA, `5120` AIME-26, `3584` MMLU-Pro) against untouched stock `llama-server.exe --reasoning on` (default `--reasoning-budget -1`) across **`234` unmodified official problems × `2` engines = `468` runs**:
 
 | Model (MoE Family) | LiveCodeBench (`15`) | GPQA-Diamond (`15`) | AIME 2026 I (`15`) | MMLU-Pro (`33`) | **ALL-4 (`78`)** | Empty Cutoffs (`L → E`) | Decode `tok/s` (`L` vs `E`) | Wall (`E/L`) |
 | --- | --- | --- | --- | --- | --- | ---: | --- | ---: |

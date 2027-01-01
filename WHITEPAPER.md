@@ -4,7 +4,7 @@
 **Repository:** [https://github.com/rishaprajchaudhary/Moebix](https://github.com/rishaprajchaudhary/Moebix)
 **Technical White Paper — Version `v3.1`**
 **License:** GNU General Public License v3.0 (`GPL-3.0-or-later`)
-**Hardware Target:** Single Consumer `8 GiB` VRAM GPU (Evaluated on NVIDIA RTX 5050 Laptop `8 GiB` VRAM, `24 GiB` Host RAM)
+**Hardware Target:** Single Consumer `8 GB` VRAM GPU
 
 ---
 
@@ -20,14 +20,14 @@ Across **282 fresh strictly 1-try (`pass@1`, `0` retries)** evaluations head-to-
 
 ## 1. Motivation and Problem Statement
 
-Local open-weight inference on consumer `8 GiB` GPUs faces two distinct walls:
+Local open-weight inference on consumer `8 GB` VRAM GPUs faces two distinct walls:
 
 1. **The Memory / Capacity Wall:** Addressed by expert-streaming engines (e.g., Colibrì, Strata) that tier `100B–600B` MoE weights across VRAM, host RAM, and NVMe to make huge models runnable in a single pass (`R=1`).
-2. **The Single-Pass Consumer Reasoning Wall:** Fast `20B–30B` Sparse MoEs (`Gemma 4 26B-A4B`, `GPT-OSS 20B`, `Nemotron-3 30B-A3B`) already decode at `26–42 tok/s` on an `8 GiB` laptop GPU, yet stock single-pass runtimes leave significant reasoning accuracy unrealized:
+2. **The Single-Pass Consumer Reasoning Wall:** Fast `20B–30B` Sparse MoEs (`Gemma 4 26B-A4B`, `GPT-OSS 20B`, `Nemotron-3 30B-A3B`) already decode at `26–42 tok/s` on an `8 GB` VRAM GPU, yet stock single-pass runtimes leave significant reasoning accuracy unrealized:
    - Single-pass execution applies fixed depth (`R=1`) to both trivial prompts and multi-step Olympiad/PhD problems.
-   - Under practical `8 GiB` context windows (`ctx = 8192`, `3.5K–5K` output tokens), stock `llama-server.exe --reasoning on` defaults to unbounded `--reasoning-budget -1`, causing **`60.3%` of fresh High-Reasoning prompts** (`94/156`) to exhaust their token cap mid-thought and emit empty answers.
+   - Under practical `8 GB` VRAM context windows (`ctx = 8192`, `3.5K–5K` output tokens), stock `llama-server.exe --reasoning on` defaults to unbounded `--reasoning-budget -1`, causing **`60.3%` of fresh High-Reasoning prompts** (`94/156`) to exhaust their token cap mid-thought and emit empty answers.
 
-`ext_loop` targets this second wall directly: **extracting maximum reasoning accuracy and throughput from fast `20B–30B` frozen Sparse MoEs on consumer `8 GiB` VRAM without retraining and without duplicating model weights.**
+`ext_loop` targets this second wall directly: **extracting maximum reasoning accuracy and throughput from fast `20B–30B` frozen Sparse MoEs on consumer `8 GB` VRAM without retraining and without duplicating model weights.**
 
 ### Theoretical Grounding: Why Sparse MoE-Only? (`arXiv:2609.40316v1`)
 
@@ -36,7 +36,7 @@ Recent scaling-law analysis of Looped Mixture-of-Experts (*Chen, Goyal, & Krishn
 1. **Sparsity Amplifies Recurrence via Expert-Path Diversity:** Let $m = N_{\text{act}} / N_{\text{total}} \in (0, 1]$ denote a model's non-embedding active parameter ratio. Dense transformers ($m = 1$) reuse identical FFN weights across recurrent steps ($\Psi = 1$) and saturate rapidly. Sparse MoEs ($m \ll 1$) allow tokens to traverse distinct expert subsets across passes ($\Psi(R) > 1$), lifting effective capacity gain according to:
    $$g_{\text{eff}}(R, m) = \kappa_1 m^{-\theta} \left(1 - \exp\left(-\frac{R - 1}{\kappa_2 m^{-\theta}}\right)\right), \qquad \rho_{\text{eff}}(R, m) = 1 + g_{\text{eff}}(R, m)$$
    with empirical constants $\kappa_1 = 0.3682$, $\kappa_2 = 1.4037$, $\theta = 0.3286$. Accordingly, `ext_loop` strictly enforces `n_expert > 0` (rejecting dense models at load time) and surfaces exact non-embedding $(N_{\text{act}}, N_{\text{total}}, m, g_{\text{eff}}, \rho_{\text{eff}})$ telemetry per request.
-2. **Tight Memory Budgets Favor Recurrence:** Under fixed VRAM budgets (`8 GiB`), reusing one resident copy of a fast Sparse MoE via external recurrence avoids slow disk/PCIe thrashing while expanding effective depth.
+2. **Tight Memory Budgets Favor Recurrence:** Under fixed VRAM budgets (`8 GB` VRAM), reusing one resident copy of a fast Sparse MoE via external recurrence avoids slow disk/PCIe thrashing while expanding effective depth.
 3. **Early-Exit Gating and State Reuse:** Practical looped deployment requires skipping redundant passes on high-confidence prompts and preserving exact recurrent KV/SSM states across passes so repeated reasoning incurs `0 ms` prompt prefill.
 
 ---
@@ -99,7 +99,7 @@ During Pass-1 decode, `ext_loop` computes exact per-token logit margin ($\text{t
 
 ## 3. Experimental Setup
 
-- **Hardware:** NVIDIA GeForce RTX 5050 Laptop GPU (`8 GiB` VRAM), `24 GiB` system RAM, Windows 11, CUDA 12/13, 12 CPU threads.
+- **Hardware:** Single consumer CUDA GPU (`8 GB` VRAM), Windows 11, CUDA 12/13, 12 CPU threads.
 - **Baseline:** Untouched official `D:\AI\llama-cpp\llama-server.exe` (`-np 1 -t 12 -fa on --fit on --fit-target 320`, `--reasoning on` / `--reasoning-effort high` for High Reasoning; `--reasoning off` / `--reasoning-effort medium` for Non-Reasoning).
 - **Models Evaluated (3 Distinct MoE Families, Identical GGUF Files):**
   1. **Gemma 4 26B-A4B** (`gemma-4-26B-A4B-it-UD-IQ4_NL.gguf`): Pure Transformer MoE, `30L`, `128` experts (top-8), GELU, iSWA `hd=512`.
@@ -171,14 +171,14 @@ Scientific integrity requires reporting negative experiments alongside wins:
 
 ### Transparent Mechanism Attribution
 - **Pure Frozen-Weight Recurrence Ceiling:** On zero-truncation items (`0%` empty cutoffs on both engines), pure frozen-weight RK2 looping contributes a real **`+1.6%` to `+6.1%`** gain (`+4.8%` on the `62`-item High-Reasoning non-empty subset). Achieving larger *pure* single-pass jumps akin to natively trained Looped-MoE models (e.g., Inkling 2 Mini) is physically bounded when routers remain frozen, because an untrained router selects nearly identical experts across passes.
-- **Thinking-Budget Attribution:** The majority of the `+35.3%` High-Reasoning 1-try jump (`35.3% → 70.5%`) comes from eliminating stock `llama.cpp`'s `60.3%` mid-thought empty cutoffs (`--reasoning-budget -1` default) under `8 GiB` consumer context budgets (`ctx = 8192`).
-- **Consumer GGUF vs Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` reasoning tokens on H100/B200 GPUs; our benchmarks evaluate practical local 4-bit GGUF deployment on an `8 GiB` laptop GPU.
+- **Thinking-Budget Attribution:** The majority of the `+35.3%` High-Reasoning 1-try jump (`35.3% → 70.5%`) comes from eliminating stock `llama.cpp`'s `60.3%` mid-thought empty cutoffs (`--reasoning-budget -1` default) under `8 GB` VRAM context budgets (`ctx = 8192`).
+- **Consumer GGUF vs Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` reasoning tokens on H100/B200 GPUs; our benchmarks evaluate practical local 4-bit GGUF deployment on an `8 GB` VRAM GPU.
 
 ### `v4.0` Engineering Roadmap
 1. **Batched Parallel Verification Decode (`B = 2..3`):** Decode verification branches simultaneously in one memory-bandwidth-amortized pass to achieve multi-branch accuracy (`74.4%+`) at near-1-try latency (`~1.2×`).
 2. **Phase-2 External Loop Adapters (`.ela.gguf`):** Train lightweight (`~30–80 MiB`) pass-conditioned router biases and low-rank residual adapters on `[S..E]` via `trainer/` to unlock genuine expert-path diversity ($\Psi(R) > 1$) inside strictly 1 try without retraining base weights.
 3. **Final-Channel-Only Confidence Gating & `90%/10%` Adaptive Thinking Reserve:** Prevent Harmony analysis-channel entropy from saturating multi-branch triggers on easy prompts, and reclaim `+600–800` extra reasoning tokens on hard Olympiad problems.
-4. **Dynamic Hot-Expert VRAM Cache:** Replace static layer offloading with LRU per-expert caching and async PCIe prefetching for fast `35B–120B` Sparse MoE execution on `8 GiB` VRAM.
+4. **Dynamic Hot-Expert VRAM Cache:** Replace static layer offloading with LRU per-expert caching and async PCIe prefetching for fast `35B–120B` Sparse MoE execution on `8 GB` VRAM.
 
 ---
 

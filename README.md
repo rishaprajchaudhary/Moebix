@@ -17,7 +17,7 @@
 
 ---
 
-Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2609.40316v1`), **Moebix** (`ext_loop`) brings **external middle-core RK2 recurrence**, **model-agnostic GGUF Thinking-Budget Auto-Close**, **fused `topk_moe_cuda` routers**, and optional **`0 ms`-prefill KV/SSM-shared verification** to any frozen Sparse MoE GGUF on a single **`8 GiB` consumer GPU** — with **zero Python runtime, zero retraining, and zero weight duplication**.
+Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2609.40316v1`), **Moebix** (`ext_loop`) brings **external middle-core RK2 recurrence**, **model-agnostic GGUF Thinking-Budget Auto-Close**, **fused `topk_moe_cuda` routers**, and optional **`0 ms`-prefill KV/SSM-shared verification** to any frozen Sparse MoE GGUF on a single **`8 GB` VRAM GPU** — with **zero Python runtime, zero retraining, and zero weight duplication**.
 
 - **Strictly 1-Try (`pass@1`, `0` retries):** Doubles High-Reasoning accuracy vs. original `llama.cpp` (**`35.3% → 70.5%`, `+35.3%`** across `156` fresh official items) while running **`9%` faster overall (`0.91×` wall time; `0.76×` on GPT-OSS 20B)** with **`0/156` empty cutoffs**.
 - **Pure Zero-Truncation RK2 Gain:** On `0%`-cutoff evaluations, pure frozen-weight RK2 looping adds **`+1.6%` to `+6.1%`** (`+6.1%` on 10-option `MMLU-Pro` for both Gemma 4 and GPT-OSS; `+4.8%` on the High-Reasoning non-empty subset, `88.7% → 93.5%`).
@@ -34,7 +34,7 @@ Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2
 | **`llama.cpp`** *(ggml-org)* | **Universal Compatibility** | Single-pass (`R=1`) GGUF runtime | Broadest model & platform baseline |
 | **Strata** *(Niko1221)* | **VRAM Capacity Wall** | Hybrid VRAM / RAM / NVMe expert staging (`R=1`) | Run huge `100B+` MoEs on gaming PCs |
 | **Colibri** *(JustVugg)* | **VRAM Capacity Wall** | Pure-C Hot / Warm / Cold NVMe expert streaming (`R=1`) | Stream frontier MoEs directly from SSD |
-| **Moebix** *(Ours)* | **Single-Pass Reasoning Wall** | **External LoopMoE (`R=2` RK2)** + **GGUF Thinking-Budget FSM** + **`0 ms`-Prefill Verification** | **Higher reasoning accuracy (`+20%` to `+35%` in 1 try; `0.91×` faster) from fast `20B–30B` Sparse MoEs on `8 GiB` VRAM** |
+| **Moebix** *(Ours)* | **Single-Pass Reasoning Wall** | **External LoopMoE (`R=2` RK2)** + **GGUF Thinking-Budget FSM** + **`0 ms`-Prefill Verification** | **Higher reasoning accuracy (`+20%` to `+35%` in 1 try; `0.91×` faster) from fast `20B–30B` Sparse MoEs on `8 GB` VRAM** |
 
 > **Why Sparse MoE Only (`n_expert > 0`)?** Per `arXiv:2609.40316v1`, looping dense weights ($m = 1$) repeats identical parameters ($\Psi = 1$) and saturates quickly, whereas Sparse MoEs ($m = N_{\text{act}} / N_{\text{total}} \ll 1$) gain capacity from expert-path diversity ($\Psi(R) > 1$). `ext_loop` strictly targets Sparse MoE & Hybrid SSM-MoE architectures and exposes exact $(N_{\text{act}}, N_{\text{total}}, m, g_{\text{eff}}, \rho_{\text{eff}})$ telemetry per request.
 
@@ -111,7 +111,7 @@ python packager/loop_packager.py <hf_model_dir> <out.gguf>
 
 ## Verified Official Benchmarks
 
-All evaluations ran on a single **NVIDIA RTX 5050 Laptop (`8 GiB` VRAM, `24 GiB` RAM)** head-to-head against **untouched official `llama-server.exe`** on identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders. Full methodology and ablations are in **[WHITEPAPER.md](WHITEPAPER.md)**.
+All evaluations ran on a single consumer **`8 GB` VRAM GPU** head-to-head against **untouched official `llama-server.exe`** on identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders. Full methodology and ablations are in **[WHITEPAPER.md](WHITEPAPER.md)**.
 
 ### 1. Fresh Strictly 1-Try (`pass@1`, `0` Retries) Head-to-Head (`282` Fresh Items × `2` Engines = `564` Runs)
 
@@ -156,7 +156,7 @@ Both engines ran fresh side-by-side (`verify_mode="off"`, `verify_branches=1`, z
 
 1. **Pure RK2 vs. Thinking-Budget Attribution:** On zero-truncation frozen weights (`0%` empty cutoffs on both engines), pure external Prefill-RK2 contributes **`+1.6%`** across `126` Non-Reasoning items (`+6.1%` on `MMLU-Pro` for both MoEs) and **`+4.8%`** across `62` High-Reasoning items where `llama.cpp` finished cleanly (`88.7% → 93.5%`, winning on both models). In High Reasoning overall (`156` items), untouched stock `llama-server.exe --reasoning on` uses default unbounded `--reasoning-budget -1` and hits `60.3%` mid-thought empty cutoffs (`94/156`) at `ctx=8192`; `ext_loop`'s generic GGUF Thinking-Budget Auto-Close cuts empty cutoffs to **`0.0%`**, combining with RK2 for **`+35.3%` (`35.3% → 70.5%`)** in **`0.91×` wall time**.
 2. **Negative Ablations Reported Honestly:** Sequential Pass-1→Pass-2 context carry (`v3`) caused anchor bias (`-13%` to `-17%`) and was removed. Selective decode RK2 (`decode_rk2_margin=1.0`) was mixed (`65.9%` at `1.13×` vs. `66.7%` at `0.95×` for `dm=0.0`), so `0.0` remains the default.
-3. **Consumer `8 GiB` GGUF vs. Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` thinking tokens on H100/B200 GPUs; `ext_loop` targets practical 4-bit GGUF reasoning under `8 GiB` consumer VRAM limits (`ctx=4096–8192`).
+3. **Consumer `8 GB` VRAM GGUF vs. Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` thinking tokens on H100/B200 GPUs; `ext_loop` targets practical 4-bit GGUF reasoning under `8 GB` VRAM limits (`ctx=4096–8192`).
 
 </details>
 
@@ -245,7 +245,7 @@ plan.md                  Norm-Matched Layer-Mode RK2 mathematical formulation & 
 - [ ] **Batched Parallel Verification Decode (`B = 2..3`):** Decode verification branches simultaneously in one memory-bandwidth-amortized pass (`74.4%+` accuracy at near-1-try latency).
 - [ ] **Phase-2 External Loop Adapters (`.ela.gguf`):** Lightweight (`~30–80 MiB`) pass-conditioned router biases and low-rank `[S..E]` adapters trained via `trainer/` to unlock true expert-path diversity ($\Psi(R) > 1$) in strictly 1 try.
 - [ ] **Final-Channel Confidence Gating & `90%/10%` Adaptive Thinking Reserve:** Eliminate Harmony analysis-channel over-triggering and give hard Olympiad problems `+600–800` extra reasoning tokens.
-- [ ] **Hot-Expert Dynamic VRAM Cache:** Per-expert LRU GPU caching + async PCIe prefetching for fast `35B–120B` Sparse MoEs on `8 GiB` VRAM.
+- [ ] **Hot-Expert Dynamic VRAM Cache:** Per-expert LRU GPU caching + async PCIe prefetching for fast `35B–120B` Sparse MoEs on `8 GB` VRAM.
 
 ---
 
