@@ -1,0 +1,38 @@
+# Model weights & large binaries
+model/
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+
+# Build artifacts & compiled binaries
+build/
+build-*/
+CMakeFiles/
+CMakeCache.txt
+*.exe
+*.dll
+*.dll.a
+*.so
+*.dylib
+*.lib
+*.a
+*.obj
+*.o
+*.pdb
+
+# Reference repos, virtualenvs, caches, logs & benchmark dumps
+llama.cpp-master/
+.venv/
+packager/.venv/
+__pycache__/
+*.py[cod]
+*.log
+*.jsonl
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
