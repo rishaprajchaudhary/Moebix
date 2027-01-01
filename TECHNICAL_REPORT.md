@@ -4,6 +4,7 @@
 
 - **Author:** Rishap Raj Chaudhary
 - **Version:** `v1.0` (2027)
+- **DOI:** [10.6084/m9.figshare.35536444](https://doi.org/10.6084/m9.figshare.35536444)
 - **Repository:** https://github.com/rishaprajchaudhary/Moebix
 - **License:** MIT License ([LICENSE](LICENSE))
 
@@ -226,6 +227,7 @@ cmake --build build --parallel
   author      = {Chaudhary, Rishap Raj},
   year        = {2027},
   institution = {Independent Research},
+  doi         = {10.6084/m9.figshare.35536444},
   url         = {https://github.com/rishaprajchaudhary/Moebix}
 }
 ```

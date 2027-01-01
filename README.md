@@ -5,6 +5,7 @@
 **Zero-Python C++20/CUDA External LoopMoE Inference Engine (`ext_loop`) for Frozen Sparse Mixture-of-Experts & Hybrid SSM-MoE GGUF Models on Consumer GPUs.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![DOI](https://img.shields.io/badge/DOI-10.6084%2Fm9.figshare.35536444-0ea5e9.svg)](https://doi.org/10.6084/m9.figshare.35536444)
 [![C++20 / CUDA](https://img.shields.io/badge/Engine-C%2B%2B20%20%2F%20CUDA-10b981.svg)](engine/)
 [![Sparse MoE Only](https://img.shields.io/badge/Models-Sparse%20MoE%20GGUF-7c3aed.svg)](#supported-sparse-moe-architectures)
 
@@ -266,12 +267,13 @@ LICENSE                  MIT License
 If you use **Moebix** in your work, please cite:
 
 ```bibtex
-@misc{chaudhary2027moebix,
-  title        = {Moebix: External LoopMoE Inference Engine for Frozen Sparse Mixture-of-Experts on Consumer GPUs},
-  author       = {Chaudhary, Rishap Raj},
-  year         = {2027},
-  howpublished = {GitHub Repository},
-  url          = {https://github.com/rishaprajchaudhary/Moebix}
+@software{chaudhary2027moebix,
+  title     = {Moebix: External LoopMoE Inference Engine for Frozen Sparse Mixture-of-Experts on Consumer GPUs},
+  author    = {Chaudhary, Rishap Raj},
+  year      = {2027},
+  publisher = {figshare},
+  doi       = {10.6084/m9.figshare.35536444},
+  url       = {https://github.com/rishaprajchaudhary/Moebix}
 }
 ```
 
