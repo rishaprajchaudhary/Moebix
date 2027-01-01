@@ -31,7 +31,7 @@ Using unmodified `llama.cpp` (`llama-server`) as the standard single-pass (`R=1`
 
 Per Meta AI's LoopMoE scaling analysis (`arXiv:2609.40316v1`, Eqs. 7 and 10), looping a dense transformer ($m = 1$) reuses identical parameters on every pass ($\Psi = 1$) and saturates rapidly. By contrast, a Sparse MoE with active-to-total sparsity ratio $m = N_{\text{act}} / N_{\text{total}} \ll 1$ unlocks combinatorial expert-path diversity across passes ($\Psi(R) > 1$). Moebix enforces `n_expert > 0` at model load and computes the exact scaling telemetry per request:
 
-$$g_{\text{eff}}(R, m) = \kappa_1 m^{-\theta}\!\left(1 - \exp\!\left(-\frac{R - 1}{\kappa_2 m^{-\theta}}\right)\right), \qquad \rho_{\text{eff}}(R, m) = 1 + g_{\text{eff}}(R, m)$$
+$$g_{\text{eff}}(R, m) = \kappa_1 m^{-\theta}\left(1 - \exp\left(-\frac{R - 1}{\kappa_2 m^{-\theta}}\right)\right), \qquad \rho_{\text{eff}}(R, m) = 1 + g_{\text{eff}}(R, m)$$
 
 with $\kappa_1 = 0.3682$, $\kappa_2 = 1.4037$, and $\theta = 0.3286$ (`engine/include/ext_loop.hpp`).
 
@@ -49,6 +49,43 @@ Crucially, this report strictly separates two distinct sources of improvement:
 
 Moebix is implemented as a standalone C++20/CUDA runtime on `ggml` with zero Python runtime dependencies, zero weight duplication, and zero model-name hardcoding (all routing, normalization, activation, and hybrid sub-layer geometry is derived directly from GGUF metadata and tensor names in `engine/src/arch_registry.cpp`).
 
+### 2.0 End-to-End Engine Architecture
+
+```mermaid
+flowchart TD
+    GGUF["Frozen Sparse MoE / Hybrid SSM-MoE GGUF (Sparse Experts Only)"]
+    REG["Architecture Registry (arch_registry.cpp) — Metadata, Router Geometry, ThinkProtocol"]
+    PLAN["Hardware Placement Planner (planner.cpp) — Loop-Core VRAM Priority"]
+
+    subgraph MEM["8 GB VRAM Hybrid Execution Layout"]
+        VRAM["CUDA0 VRAM: Attention, Shared Experts, Mamba-2 SSM States, Looped Core S..E Experts"]
+        RAM["Host RAM (AVX2 CPU_REPACK): Remaining Non-Core Routed Experts"]
+    end
+
+    subgraph ENGINE["Fused Inference Runtime (looped_engine.cpp)"]
+        PREFILL["Prompt Prefill Graph — Entry 0..S-1 → Middle-Core RK2 S..E → Exit E+1..L-1"]
+        SNAP["Prompt State Snapshot — Clean Pass-0 KV, SSM States, Exact RK2 Logits"]
+        DECODE["Static CUDA Graph Decode (R=1, 0% Overhead) — Fused topk_moe_cuda"]
+        FSM["GGUF Thinking-Budget Auto-Close FSM (tokenizer.cpp) — UTF-8-Safe Reserve"]
+    end
+
+    GATE{"verify_mode"}
+    OUT1["1-Try Output (verify_mode=off or High Confidence gate_skip)"]
+    VER["0 ms-Prefill Multi-Branch (request_scheduler.cpp) — SC + SC_JUDGE or Sample-Trace Refine"]
+    API["CLI (main.cpp) & OpenAI HTTP/SSE Server + Web UI (server.cpp)"]
+
+    GGUF --> REG --> PLAN
+    PLAN --> VRAM
+    PLAN --> RAM
+    VRAM --> PREFILL
+    RAM --> PREFILL
+    PREFILL --> SNAP --> DECODE --> FSM --> GATE
+    GATE -->|"off / confident"| OUT1 --> API
+    GATE -->|"auto + uncertain"| VER
+    SNAP -.->|"0 ms KV/SSM Restore"| VER
+    VER --> API
+```
+
 ### 2.1 Middle-Core Norm-Matched Layer-Mode Midpoint RK2 (`R=2`)
 
 Given an $L$-layer Sparse MoE model, Moebix selects the middle reasoning core:
@@ -57,10 +94,33 @@ $$S = \lfloor 0.33 L \rfloor, \qquad E = \lfloor 0.67 L \rfloor - 1$$
 
 Because frozen weights were trained for a single forward integration step ($t = 1$), naive whole-block repetition causes activation norm drift and KV-cache distribution shift. Moebix resolves this during prompt prefill inside a single fused `ggml` graph:
 
+```mermaid
+flowchart LR
+    IN["Prompt Tokens"] --> ENTRY["Entry Layers 0 .. S-1 (Single Pass)"]
+    ENTRY --> Y0["Hidden State y0 entering Layer l in S..E"]
+
+    subgraph RK2["Inside Each Middle-Core Layer l in S..E (Prefill Only)"]
+        Y0 --> S1["Stage 1 (Pass-0 Clean Anchor): Run F_l(y0), Write Clean KV, Run SSM Once"]
+        S1 --> K1["Stage-1 Slope: k1 = F_l(y0) - y0"]
+        K1 --> MID["Euler Midpoint: y_mid = y0 + 0.5 * k1"]
+        Y0 --> MID
+        MID --> S2["Stage 2 (Stateless Re-Eval): Read Clean KV (No Overwrite), Skip SSM, Re-Route MoE"]
+        S2 --> K2["Stage-2 Slope: k2 = F_l(y_mid) - y_mid"]
+        K1 --> BLEND["Blend Slope: k_c = (1 - beta)*k1 + beta*k2 (beta = 0.15)"]
+        K2 --> BLEND
+        BLEND --> NORM["GPU Per-Token RMS Norm Match: RMS(k_hat_c) = RMS(k1)"]
+        Y0 --> ADD["Output State: y1 = y0 + k_hat_c"]
+        NORM --> ADD
+    end
+
+    ADD --> EXIT["Exit Layers E+1 .. L-1 (Single Pass)"]
+    EXIT --> DEC["Autoregressive Decode: Persistent Static CUDA Graph (R=1, 0% Loop Overhead)"]
+```
+
 1. **Clean Pass-0 KV Anchor:** Each layer $l \in [S, E]$ evaluates its standard forward transform $F_l(y_0)$ once to populate the clean Pass-0 KV cache, yielding the Stage-1 slope:
    $$k_1 = F_l(y_0) - y_0$$
-2. **Midpoint Evaluation:** Without overwriting the anchored Pass-0 KV state, the layer re-evaluates at the Euler midpoint $y_{\text{mid}} = y_0 + \tfrac{1}{2}k_1$:
-   $$k_2 = F_l\!\left(y_0 + \tfrac{1}{2}k_1\right) - \left(y_0 + \tfrac{1}{2}k_1\right)$$
+2. **Midpoint Evaluation:** Without overwriting the anchored Pass-0 KV state, the layer re-evaluates at the Euler midpoint $y_{\text{mid}} = y_0 + \frac{1}{2}k_1$:
+   $$k_2 = F_l\left(y_0 + \frac{1}{2}k_1\right) - \left(y_0 + \frac{1}{2}k_1\right)$$
 3. **Norm-Matched Slope Blending:** With default blend weight $\beta = 0.15$ (`--loop-rk-beta`), Moebix forms the combined slope and projects its per-token RMS magnitude back onto $\|k_1\|_{\text{RMS}}$ on GPU to preserve frozen downstream layer expectations:
    $$k_c = (1 - \beta)k_1 + \beta k_2, \qquad \hat{k}_c = k_c \cdot \frac{\|k_1\|_{\text{RMS}}}{\|k_c\|_{\text{RMS}} + \epsilon}, \qquad y_1 = y_0 + \hat{k}_c$$
 4. **Hybrid SSM-MoE State Invariance:** On Hybrid architectures such as `Nemotron-H-MoE` (interleaved Mamba-2 SSM, ReLU² MoE, and NoPE Attention layers), stateful Mamba-2 SSM and attention sub-layers execute strictly once while stateless MoE sub-layers execute RK2 in place, preventing recurrent state corruption.
@@ -80,7 +140,7 @@ Quantized reasoning MoEs frequently exhaust `3.5K–5K` token budgets mid-though
 
 During generation, Moebix reserves an answer budget of:
 
-$$B_{\text{answer}} = \operatorname{clamp}\!\left(\left\lfloor \frac{B_{\text{max}}}{4} \right\rfloor,\; 256,\; 1024\right)$$
+$$B_{\text{answer}} = \min\left(\max\left(\left\lfloor \frac{B_{\text{max}}}{4} \right\rfloor,\, 256\right),\, 1024\right)$$
 
 When remaining generation tokens reach $B_{\text{answer}}$ while still inside a thought block, the finite-state machine waits for the end of any incomplete multi-byte UTF-8 sequence, injects the model's exact closing delimiter tokens into the active KV stream, and transitions cleanly into the final answer channel.
 
