@@ -4,13 +4,16 @@
 #include "server.hpp"
 #include "looped_engine.hpp"
 #include "orchestrator/loop_policy.hpp"
+#include "web_ui.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <sstream>
 #include <thread>
 #include <vector>
@@ -135,7 +138,7 @@ bool json_get_num(const std::string & json, const std::string & key, double & ou
     const char * start = json.c_str() + i;
     char * end = nullptr;
     double v = std::strtod(start, &end);
-    if (end == start) return false;
+    if (end == start || !std::isfinite(v)) return false;
     out = v;
     return true;
 }
@@ -230,7 +233,8 @@ std::string telemetry_json(const Telemetry & T) {
 bool send_all(intptr_t sock, const char * data, size_t len) {
     size_t sent = 0;
     while (sent < len) {
-        int n = send((SOCKET) sock, data + sent, (int) (len - sent), 0);
+        int chunk = (int) std::min<size_t>(len - sent, 65536u);
+        int n = send((SOCKET) sock, data + sent, chunk, 0);
         if (n <= 0) return false;
         sent += (size_t) n;
     }
@@ -238,90 +242,23 @@ bool send_all(intptr_t sock, const char * data, size_t len) {
 }
 
 bool send_response(intptr_t sock, int status, const char * status_text,
-                   const char * content_type, const std::string & body) {
+                   const char * content_type, const std::string & body,
+                   const char * extra_headers = nullptr) {
     std::ostringstream hdr;
     hdr << "HTTP/1.1 " << status << " " << status_text << "\r\n"
         << "Content-Type: " << content_type << "\r\n"
         << "Content-Length: " << body.size() << "\r\n"
+        << "X-Content-Type-Options: nosniff\r\n"
+        << "X-Frame-Options: DENY\r\n"
+        << "Referrer-Policy: no-referrer\r\n"
         << "Access-Control-Allow-Origin: *\r\n"
         << "Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
-        << "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-        << "Connection: close\r\n\r\n";
+        << "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n";
+    if (extra_headers && *extra_headers) hdr << extra_headers;
+    hdr << "Connection: close\r\n\r\n";
     std::string h = hdr.str();
     return send_all(sock, h.data(), h.size()) && send_all(sock, body.data(), body.size());
 }
-
-const char * WEB_UI_HTML = R"HTML(<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>ext_loop — External LoopMoE</title>
-<style>
-  body { font-family: system-ui, sans-serif; background:#0f1117; color:#e6e8ee; margin:0; padding:24px; max-width:960px; margin-inline:auto; }
-  h1 { font-size:20px; margin:0 0 6px; }
-  .sub { color:#8b93a7; font-size:13px; margin-bottom:16px; }
-  .bar { display:flex; gap:12px; flex-wrap:wrap; align-items:center; background:#171b24; border:1px solid #262c3a; border-radius:10px; padding:12px 14px; margin-bottom:14px; }
-  select, input, textarea, button { background:#0f1117; color:#e6e8ee; border:1px solid #2d3445; border-radius:8px; padding:8px 10px; font:inherit; }
-  textarea { width:100%; box-sizing:border-box; min-height:74px; resize:vertical; }
-  button { background:#3b82f6; border:none; cursor:pointer; font-weight:600; }
-  button.alt { background:#2a3142; }
-  .grid { display:grid; grid-template-columns:1fr; gap:12px; margin-top:12px; }
-  .grid.cmp { grid-template-columns:1fr 1fr; }
-  .card { background:#171b24; border:1px solid #262c3a; border-radius:10px; padding:12px; }
-  .out { white-space:pre-wrap; font-family:ui-monospace, monospace; font-size:13px; min-height:80px; }
-  .tele { font-size:12px; color:#93c5fd; margin-top:8px; font-family:ui-monospace, monospace; }
-</style>
-</head>
-<body>
-  <h1>ext_loop — General External LoopMoE</h1>
-  <div class="sub">Zero retraining, zero weight duplication. Norm-Matched MoE Layer-Mode RK2 with static CUDA Graph decode.</div>
-  <div class="bar">
-    <label>Model <select id="model"></select></label>
-    <label>Verify Loop
-      <select id="mode">
-        <option value="auto" selected>RK2 + Confidence-Gated Auto Loop</option>
-        <option value="sc">RK2 + Self-Consistency (SC)</option>
-        <option value="refine">RK2 + Critique-Revise (Refine)</option>
-        <option value="off">RK2 Prefill Loop Only</option>
-      </select>
-    </label>
-    <label>Max tokens <input id="maxtok" type="number" value="256" min="1" max="8192" style="width:76px"></label>
-    <button id="send">Generate</button>
-  </div>
-  <textarea id="prompt" placeholder="Enter your prompt..."></textarea>
-  <div id="results" class="grid">
-    <div class="card"><div id="titleA">External LoopMoE (Norm-Matched RK2)</div><div id="outA" class="out"></div><div id="teleA" class="tele"></div></div>
-  </div>
-<script>
-async function loadModels() {
-  const r = await fetch('/v1/models'); const j = await r.json();
-  const sel = document.getElementById('model'); sel.innerHTML = '';
-  for (const m of (j.data || [])) {
-    const o = document.createElement('option'); o.value = m.id;
-    o.textContent = `${m.id} (${m.ext_loop?.arch || ''}, ${m.ext_loop?.fits_ram ? 'fits' : 'tight'})`;
-    sel.appendChild(o);
-  }
-}
-async function runOne(vmode, titleEl, outEl, teleEl) {
-  titleEl.textContent = `External LoopMoE (RK2 + verify=${vmode})`;
-  outEl.textContent = ''; teleEl.textContent = 'running...';
-  const body = { model: document.getElementById('model').value,
-    messages: [{ role: 'user', content: document.getElementById('prompt').value || 'hello' }],
-    max_tokens: Number(document.getElementById('maxtok').value || 256),
-    loop_mode: 'rk2', verify_mode: vmode, stream: false };
-  const r = await fetch('/v1/chat/completions', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
-  const j = await r.json();
-  outEl.textContent = j.choices?.[0]?.message?.content ?? JSON.stringify(j);
-  const t = j.ext_loop;
-  teleEl.textContent = t ? `mode=${t.loop_preset} [${t.loop_start}..${t.loop_end}] beta=${t.loop_rk_beta.toFixed(2)} | verify=${t.verify_strategy}(br=${t.verify_branches}) | kv=${t.kv_dtype} (${t.virtual_kv_slots} slots) | ${t.decode_tok_s.toFixed(1)} tok/s` : '';
-}
-document.getElementById('send').onclick = async () => {
-  await runOne(document.getElementById('mode').value, document.getElementById('titleA'), document.getElementById('outA'), document.getElementById('teleA'));
-};
-loadModels();
-</script>
-</body>
-</html>)HTML";
 
 } // namespace
 
@@ -389,12 +326,14 @@ bool HttpServer::serve(std::string & err) {
             continue;
         }
 #ifdef _WIN32
-        DWORD rcv_ms = 30000;
-        setsockopt(cs, SOL_SOCKET, SO_RCVTIMEO, (const char *) &rcv_ms, sizeof(rcv_ms));
+        DWORD io_ms = 30000;
+        setsockopt(cs, SOL_SOCKET, SO_RCVTIMEO, (const char *) &io_ms, sizeof(io_ms));
+        setsockopt(cs, SOL_SOCKET, SO_SNDTIMEO, (const char *) &io_ms, sizeof(io_ms));
 #else
-        struct timeval rcv_tv{};
-        rcv_tv.tv_sec = 30;
-        setsockopt(cs, SOL_SOCKET, SO_RCVTIMEO, &rcv_tv, sizeof(rcv_tv));
+        struct timeval io_tv{};
+        io_tv.tv_sec = 30;
+        setsockopt(cs, SOL_SOCKET, SO_RCVTIMEO, &io_tv, sizeof(io_tv));
+        setsockopt(cs, SOL_SOCKET, SO_SNDTIMEO, &io_tv, sizeof(io_tv));
 #endif
         handle_client((intptr_t) cs);
         CLOSESOCK(cs);
@@ -430,17 +369,30 @@ void HttpServer::handle_client(intptr_t sock) {
                 std::string hdrs = raw.substr(0, hdr_end);
                 std::string lower = hdrs;
                 for (char & c : lower) c = (char) std::tolower((unsigned char) c);
-                size_t cl = lower.find("content-length:");
+                if (lower.find("\r\ntransfer-encoding:") != std::string::npos) {
+                    send_response(sock, 501, "Not Implemented", "application/json", "{\"error\":\"transfer-encoding not supported\"}");
+                    return;
+                }
+                size_t cl = lower.find("\r\ncontent-length:");
                 if (cl != std::string::npos) {
-                    const char * p = lower.c_str() + cl + 15;
+                    if (lower.find("\r\ncontent-length:", cl + 17) != std::string::npos) {
+                        send_response(sock, 400, "Bad Request", "application/json", "{\"error\":\"duplicate content-length\"}");
+                        return;
+                    }
+                    const char * p = lower.c_str() + cl + 17;
                     while (*p == ' ' || *p == '\t') p++;
-                    if (*p == '-') {
+                    if (*p < '0' || *p > '9') {
                         send_response(sock, 400, "Bad Request", "application/json", "{\"error\":\"invalid content-length\"}");
                         return;
                     }
                     char * endp = nullptr;
                     unsigned long long parsed = std::strtoull(p, &endp, 10);
-                    if (endp == p || parsed > kMaxBodyBytes) {
+                    while (*endp == ' ' || *endp == '\t') endp++;
+                    if (endp == p || (*endp != '\r' && *endp != '\n' && *endp != '\0')) {
+                        send_response(sock, 400, "Bad Request", "application/json", "{\"error\":\"invalid content-length\"}");
+                        return;
+                    }
+                    if (parsed > kMaxBodyBytes) {
                         send_response(sock, 413, "Payload Too Large", "application/json", "{\"error\":\"body too large\"}");
                         return;
                     }
@@ -473,14 +425,26 @@ void HttpServer::handle_client(intptr_t sock) {
     }
 
     if (method == "GET" && (path == "/" || path == "/index.html")) {
-        send_response(sock, 200, "OK", "text/html; charset=utf-8", WEB_UI_HTML);
+        static const char * kCsp =
+            "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; "
+            "style-src 'unsafe-inline'; img-src data:; connect-src 'self'; "
+            "frame-ancestors 'none'; base-uri 'none'; form-action 'self'\r\n";
+        send_response(sock, 200, "OK", "text/html; charset=utf-8", web_ui_html(), kCsp);
         return;
     }
 
     if (method == "GET" && path == "/health") {
+        std::string safe_default_model;
+        if (!cfg_.default_model.empty()) {
+            safe_default_model = std::filesystem::path(cfg_.default_model).stem().string();
+        }
         std::ostringstream oss;
-        oss << "{\"status\":\"ok\",\"active_model\":\"" << json_escape(models_.active_model_id())
-            << "\",\"loop_method\":\"rk2_layer\""
+        oss << "{\"status\":\"ok\",\"version\":\"1.0.1\",\"active_model\":\"" << json_escape(models_.active_model_id())
+            << "\",\"default_model\":\"" << json_escape(safe_default_model) << "\""
+            << ",\"default_thinking\":" << (cfg_.default_params.enable_thinking ? "true" : "false")
+            << ",\"default_verify_mode\":\"" << json_escape(cfg_.default_params.verify_mode) << "\""
+            << ",\"default_ctx_size\":" << cfg_.default_params.ctx_size
+            << ",\"loop_method\":\"rk2_layer\""
             << ",\"requests_total\":" << scheduler_.total_requests() << "}";
         send_response(sock, 200, "OK", "application/json", oss.str());
         return;
@@ -548,20 +512,20 @@ void HttpServer::handle_client(intptr_t sock) {
         json_get_bool(body, "stream", stream);
 
         double d = 0.0;
-        if (json_get_num(body, "max_tokens", d))      req.params.n_predict      = std::max(1, (int) d);
-        if (json_get_num(body, "temperature", d))     { req.params.temperature  = (float) d; req.params.greedy = (req.params.temperature <= 0.0f); }
-        if (json_get_num(body, "top_p", d))           req.params.top_p          = (float) d;
-        if (json_get_num(body, "top_k", d))           req.params.top_k          = (int) d;
-        if (json_get_num(body, "min_p", d))           req.params.min_p          = (float) d;
-        if (json_get_num(body, "repeat_penalty", d))  req.params.repeat_penalty = (float) d;
-        if (json_get_num(body, "seed", d))            req.params.seed           = (uint32_t) d;
+        if (json_get_num(body, "max_tokens", d))      req.params.n_predict      = std::clamp((int) d, 1, 32768);
+        if (json_get_num(body, "temperature", d))     { req.params.temperature  = std::clamp((float) d, 0.0f, 5.0f); req.params.greedy = (req.params.temperature <= 0.0f); }
+        if (json_get_num(body, "top_p", d))           req.params.top_p          = std::clamp((float) d, 0.01f, 1.0f);
+        if (json_get_num(body, "top_k", d))           req.params.top_k          = std::clamp((int) d, 0, 100000);
+        if (json_get_num(body, "min_p", d))           req.params.min_p          = std::clamp((float) d, 0.0f, 1.0f);
+        if (json_get_num(body, "repeat_penalty", d))  req.params.repeat_penalty = std::clamp((float) d, 0.5f, 3.0f);
+        if (json_get_num(body, "seed", d))            req.params.seed           = (uint32_t) std::clamp(d, 0.0, 4294967295.0);
         if (json_get_num(body, "loop_rk_beta", d))      req.params.loop_rk_beta   = std::clamp((float) d, 0.01f, 1.0f);
         if (json_get_num(body, "decode_rk2_margin", d)) req.params.decode_rk2_margin = std::clamp((float) d, 0.0f, 20.0f);
-        if (json_get_num(body, "loop_start", d))      req.params.loop_start_override = (int) d;
-        if (json_get_num(body, "loop_end", d))        req.params.loop_end_override   = (int) d;
+        if (json_get_num(body, "loop_start", d))      req.params.loop_start_override = std::clamp((int) d, 0, 1024);
+        if (json_get_num(body, "loop_end", d))        req.params.loop_end_override   = std::clamp((int) d, 0, 1024);
         if (json_get_num(body, "verify_branches", d)) req.params.verify_branches = std::clamp((int) d, 1, 9);
         if (json_get_num(body, "verify_temp", d))     req.params.verify_temp     = std::clamp((float) d, 0.1f, 1.5f);
-        if (json_get_num(body, "verify_margin", d))   req.params.verify_margin_thresh = (float) d;
+        if (json_get_num(body, "verify_margin", d))   req.params.verify_margin_thresh = std::clamp((float) d, -1.0f, 100.0f);
         json_get_bool(body, "loop_rk_norm_match", req.params.loop_rk_norm_match);
         json_get_bool(body, "enable_thinking",    req.params.enable_thinking);
 
@@ -613,6 +577,9 @@ void HttpServer::handle_client(intptr_t sock) {
                 "HTTP/1.1 200 OK\r\n"
                 "Content-Type: text/event-stream\r\n"
                 "Cache-Control: no-cache\r\n"
+                "X-Content-Type-Options: nosniff\r\n"
+                "X-Frame-Options: DENY\r\n"
+                "Referrer-Policy: no-referrer\r\n"
                 "Access-Control-Allow-Origin: *\r\n"
                 "Connection: close\r\n\r\n";
             if (!send_all(sock, hdr.data(), hdr.size())) return;
@@ -648,12 +615,15 @@ void HttpServer::handle_client(intptr_t sock) {
             if (is_chat) {
                 fin << "data: {\"id\":\"" << req_id << "\",\"object\":\"chat.completion.chunk\""
                     << ",\"created\":" << created << ",\"model\":\"" << json_escape(req.model) << "\""
-                    << ",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"" << res.finish_reason << "\"}]"
-                    << ",\"ext_loop\":" << telemetry_json(res.telemetry) << "}\n\ndata: [DONE]\n\n";
+                    << ",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"" << json_escape(res.finish_reason) << "\"}]";
+                if (res.telemetry.verify_triggered && !res.text.empty()) {
+                    fin << ",\"verified_content\":\"" << json_escape(res.text) << "\"";
+                }
+                fin << ",\"ext_loop\":" << telemetry_json(res.telemetry) << "}\n\ndata: [DONE]\n\n";
             } else {
                 fin << "data: {\"id\":\"" << req_id << "\",\"object\":\"text_completion\""
                     << ",\"created\":" << created << ",\"model\":\"" << json_escape(req.model) << "\""
-                    << ",\"choices\":[{\"index\":0,\"text\":\"\",\"finish_reason\":\"" << res.finish_reason << "\"}]"
+                    << ",\"choices\":[{\"index\":0,\"text\":\"\",\"finish_reason\":\"" << json_escape(res.finish_reason) << "\"}]"
                     << ",\"ext_loop\":" << telemetry_json(res.telemetry) << "}\n\ndata: [DONE]\n\n";
             }
             std::string fs = fin.str();
@@ -673,7 +643,7 @@ void HttpServer::handle_client(intptr_t sock) {
             oss << "{\"id\":\"" << req_id << "\",\"object\":\"chat.completion\""
                 << ",\"created\":" << created << ",\"model\":\"" << json_escape(req.model) << "\""
                 << ",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\""
-                << json_escape(res.text) << "\"},\"finish_reason\":\"" << res.finish_reason << "\"}]"
+                << json_escape(res.text) << "\"},\"finish_reason\":\"" << json_escape(res.finish_reason) << "\"}]"
                 << ",\"usage\":{\"prompt_tokens\":" << res.telemetry.tokens_prompt
                 << ",\"completion_tokens\":" << res.telemetry.tokens_decode
                 << ",\"total_tokens\":" << (res.telemetry.tokens_prompt + res.telemetry.tokens_decode) << "}"
@@ -682,7 +652,7 @@ void HttpServer::handle_client(intptr_t sock) {
             oss << "{\"id\":\"" << req_id << "\",\"object\":\"text_completion\""
                 << ",\"created\":" << created << ",\"model\":\"" << json_escape(req.model) << "\""
                 << ",\"choices\":[{\"index\":0,\"text\":\"" << json_escape(res.text)
-                << "\",\"finish_reason\":\"" << res.finish_reason << "\"}]"
+                << "\",\"finish_reason\":\"" << json_escape(res.finish_reason) << "\"}]"
                 << ",\"usage\":{\"prompt_tokens\":" << res.telemetry.tokens_prompt
                 << ",\"completion_tokens\":" << res.telemetry.tokens_decode
                 << ",\"total_tokens\":" << (res.telemetry.tokens_prompt + res.telemetry.tokens_decode) << "}"
