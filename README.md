@@ -1,8 +1,6 @@
 <div align="center">
 
-# Moebix
-
-### **Loop the Experts, Not Just the Layers.**
+<img src="assets/moebix_banner.png" alt="Moebix — Loop the Experts, Not Just the Layers." width="100%" />
 
 **Zero-Python C++20/CUDA External LoopMoE Inference Engine (`ext_loop`) for Frozen Sparse Mixture-of-Experts & Hybrid SSM-MoE GGUF Models on Consumer GPUs.**
 
@@ -230,7 +228,7 @@ Both engines ran fresh side-by-side (`verify_mode="off"`, `verify_branches=1`, z
 ## Repository Layout
 
 ```text
-assets/                  Publication benchmark charts (1-try head-to-head, modes & 3-MoE overview)
+assets/                  Logo, banner, social preview & publication benchmark charts
 engine/                  C++20/CUDA External LoopMoE runtime, orchestrator & OpenAI HTTP/SSE server
   include/               ext_loop.hpp, looped_engine.hpp, planner.hpp, tokenizer.hpp, ...
   src/                   looped_engine.cpp, arch_registry.cpp, request_scheduler.cpp,
