@@ -33,7 +33,7 @@ Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2
 | **Colibri** *(JustVugg)* | **VRAM Capacity Wall** | Pure-C Hot / Warm / Cold NVMe expert streaming (`R=1`) | Stream frontier MoEs directly from SSD |
 | **Moebix** *(Ours)* | **Single-Pass Reasoning Wall** | **External LoopMoE (`R=2` RK2)** + **GGUF Thinking-Budget FSM** + **`0 ms`-Prefill Verification** | **Higher reasoning accuracy (`+20%` to `+35%` in 1 try; `0.91×` faster) from fast `20B–30B` Sparse MoEs on `8 GB` VRAM** |
 
-> **Why Sparse MoE Only (`n_expert > 0`)?** Per `arXiv:2609.40316v1`, looping dense weights ($m = 1$) repeats identical parameters ($\Psi = 1$) and saturates quickly, whereas Sparse MoEs ($m = N_{\text{act}} / N_{\text{total}} \ll 1$) gain capacity from expert-path diversity ($\Psi(R) > 1$). `ext_loop` strictly targets Sparse MoE & Hybrid SSM-MoE architectures and exposes exact $(N_{\text{act}}, N_{\text{total}}, m, g_{\text{eff}}, \rho_{\text{eff}})$ telemetry per request.
+> **Why Sparse MoE Only (`n_expert > 0`)?** Per `arXiv:2609.40316v1`, looping dense weights ($m = 1$) repeats identical parameters ($\Psi = 1$) and saturates quickly, whereas Sparse MoEs ($m = N_{\text{act}} / N_{\text{total}} \ll 1$) gain capacity from expert-path diversity ($\Psi(R) > 1$). **Moebix** strictly targets Sparse MoE & Hybrid SSM-MoE architectures and exposes exact $(N_{\text{act}}, N_{\text{total}}, m, g_{\text{eff}}, \rho_{\text{eff}})$ telemetry per request.
 
 ---
 
@@ -136,7 +136,7 @@ Both engines ran fresh side-by-side (`verify_mode="off"`, `verify_branches=1`, z
 | **GPT-OSS 20B** | `60.0% → 53.3%` (`-6.7%`) | `60.6% → 66.7%` (**`+6.1%`**) | `60.3% → 60.3%` (`+0.0%`) | `+4 / -4` | `34.0` vs **`38.0`** (`+11.8%`) | **`0.87×`** |
 | **COMBINED (`126` items)** | `70.0% → 66.7%` | **`60.6% → 66.7%` (`+6.1%`)** | **`65.1% → 66.7%` (`+1.6%`)** | **`+7 / -5`** | — | **`0.95×` (5% faster)** |
 
-*Grand total across all **`282` fresh strictly 1-try evaluations**: `llama.cpp` **`137/282 (48.6%)`** → `ext_loop v3.1` **`194/282 (68.8%, +20.2%)`** in **`0.92×` wall time (`8%` faster)**.*
+*Grand total across all **`282` fresh strictly 1-try evaluations**: `llama.cpp` **`137/282 (48.6%)`** → **Moebix `v3.1`** **`194/282 (68.8%, +20.2%)`** in **`0.92×` wall time (`8%` faster)**.*
 
 ---
 
@@ -157,9 +157,9 @@ Both engines ran fresh side-by-side (`verify_mode="off"`, `verify_branches=1`, z
 <details>
 <summary><strong>Honest Engineering Disclosures & Negative Ablations (Click to Expand)</strong></summary>
 
-1. **Pure RK2 vs. Thinking-Budget Attribution:** On zero-truncation frozen weights (`0%` empty cutoffs on both engines), pure external Prefill-RK2 contributes **`+1.6%`** across `126` Non-Reasoning items (`+6.1%` on `MMLU-Pro` for both MoEs) and **`+4.8%`** across `62` High-Reasoning items where `llama.cpp` finished cleanly (`88.7% → 93.5%`, winning on both models). In High Reasoning overall (`156` items), untouched stock `llama-server.exe --reasoning on` uses default unbounded `--reasoning-budget -1` and hits `60.3%` mid-thought empty cutoffs (`94/156`) at `ctx=8192`; `ext_loop`'s generic GGUF Thinking-Budget Auto-Close cuts empty cutoffs to **`0.0%`**, combining with RK2 for **`+35.3%` (`35.3% → 70.5%`)** in **`0.91×` wall time**.
+1. **Pure RK2 vs. Thinking-Budget Attribution:** On zero-truncation frozen weights (`0%` empty cutoffs on both engines), pure external Prefill-RK2 contributes **`+1.6%`** across `126` Non-Reasoning items (`+6.1%` on `MMLU-Pro` for both MoEs) and **`+4.8%`** across `62` High-Reasoning items where `llama.cpp` finished cleanly (`88.7% → 93.5%`, winning on both models). In High Reasoning overall (`156` items), untouched stock `llama-server.exe --reasoning on` uses default unbounded `--reasoning-budget -1` and hits `60.3%` mid-thought empty cutoffs (`94/156`) at `ctx=8192`; **Moebix**'s generic GGUF Thinking-Budget Auto-Close cuts empty cutoffs to **`0.0%`**, combining with RK2 for **`+35.3%` (`35.3% → 70.5%`)** in **`0.91×` wall time**.
 2. **Negative Ablations Reported Honestly:** Sequential Pass-1→Pass-2 context carry (`v3`) caused anchor bias (`-13%` to `-17%`) and was removed. Selective decode RK2 (`decode_rk2_margin=1.0`) was mixed (`65.9%` at `1.13×` vs. `66.7%` at `0.95×` for `dm=0.0`), so `0.0` remains the default.
-3. **Consumer `8 GB` VRAM GGUF vs. Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` thinking tokens on H100/B200 GPUs; `ext_loop` targets practical 4-bit GGUF reasoning under `8 GB` VRAM limits (`ctx=4096–8192`).
+3. **Consumer `8 GB` VRAM GGUF vs. Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` thinking tokens on H100/B200 GPUs; **Moebix** targets practical 4-bit GGUF reasoning under `8 GB` VRAM limits (`ctx=4096–8192`).
 
 </details>
 
@@ -182,7 +182,7 @@ Both engines ran fresh side-by-side (`verify_mode="off"`, `verify_branches=1`, z
 
 ## Supported Sparse MoE Architectures
 
-`ext_loop` derives all routing, activation, normalization, and hybrid sub-layer geometry purely from GGUF metadata and tensor names (zero model-name hardcoding; strict `n_expert > 0` Sparse MoE enforcement):
+**Moebix** derives all routing, activation, normalization, and hybrid sub-layer geometry purely from GGUF metadata and tensor names (zero model-name hardcoding; strict `n_expert > 0` Sparse MoE enforcement):
 
 | Architecture Family | Key Features Supported | Status |
 | --- | --- | --- |

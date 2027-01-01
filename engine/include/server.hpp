@@ -1,5 +1,5 @@
-// server.hpp — Lightweight OpenAI-compatible HTTP/SSE gateway + built-in Web UI
-// (plan.md Phase 2 & Phase 4). Zero third-party deps (Winsock2 / POSIX sockets).
+// server.hpp — Lightweight OpenAI-compatible HTTP/SSE gateway + built-in Web UI.
+// Zero third-party deps (Winsock2 / POSIX sockets).
 #pragma once
 
 #include "orchestrator/model_manager.hpp"

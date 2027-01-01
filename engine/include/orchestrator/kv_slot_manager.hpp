@@ -1,4 +1,4 @@
-// kv_slot_manager.hpp — Virtual KV slot pool & prompt prefix cache (plan.md Phase 2).
+// kv_slot_manager.hpp — Virtual KV slot pool & prompt prefix cache.
 // Owns slot_k/slot_v descriptors for all T_virt = L + (R-1)*(E-S+1) virtual slots
 // and tracks the cached prompt prefix across requests. Changing (S,E,R,alpha)
 // invalidates only the cached prefix — weights stay completely untouched.

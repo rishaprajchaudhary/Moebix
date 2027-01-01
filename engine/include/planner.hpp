@@ -1,4 +1,4 @@
-// planner.hpp — machine-adaptive RAM+VRAM placement (plan.md Phase 3).
+// planner.hpp — machine-adaptive RAM+VRAM placement.
 // Probes compiled ggml backends (CUDA/Metal/Vulkan/CPU), reads free VRAM and
 // host RAM, picks safe KV precision and context size, and computes exact GPU
 // layer offload counts.

@@ -1,5 +1,5 @@
 // model_manager.hpp — Local model registry, metadata probe, LRU hot residency,
-// and model pull helper (plan.md Phase 2 & Phase 4).
+// and model pull helper.
 #pragma once
 
 #include "ext_loop.hpp"

@@ -1,5 +1,5 @@
 // request_scheduler.hpp — Serialized request queue, LoopPolicy routing,
-// cancellation, and streaming event bridge (plan.md Phase 2).
+// cancellation, and streaming event bridge.
 #pragma once
 
 #include "ext_loop.hpp"

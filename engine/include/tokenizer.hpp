@@ -1,5 +1,5 @@
 // tokenizer.hpp — zero-dependency BPE tokenizer driven by GGUF tokenizer.ggml.*
-// metadata + embedded tokenizer.chat_template support (plan.md Phase 3).
+// metadata + embedded tokenizer.chat_template support.
 #pragma once
 
 #include <cstdint>

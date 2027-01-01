@@ -209,7 +209,7 @@ struct EngineParams {
     bool  single_pass           = false; // disabled: engine always runs external loop
     bool  enable_thinking       = false; // opt-in high-reasoning thinking channel in chat templates
 
-    // Confidence-Gated KV-Shared External Reasoning Loop (IMPROVEMENTS.md P0)
+    // Confidence-Gated KV-Shared External Reasoning Loop
     std::string verify_mode     = "auto"; // auto (default ON) | sc | refine | off
     int   verify_branches       = 3;     // total trajectories in SC mode (Pass 1 + N-1 branches)
     float verify_temp           = 0.6f;  // sampling temperature for diverse SC branches

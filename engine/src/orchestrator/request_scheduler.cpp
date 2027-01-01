@@ -1,5 +1,5 @@
 // request_scheduler.cpp — Serialized request execution, instant LoopPolicy switching,
-// and Confidence-Gated KV-Shared External Reasoning Loop (IMPROVEMENTS.md P0).
+// and Confidence-Gated KV-Shared External Reasoning Loop.
 #include "orchestrator/request_scheduler.hpp"
 #include "looped_engine.hpp"
 
