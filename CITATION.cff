@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+title: "Moebix: External LoopMoE Inference Engine for Frozen Sparse Mixture-of-Experts on Consumer GPUs"
+message: "If you use Moebix or reference its empirical findings in your work, please cite this software and technical report."
+type: software
+authors:
+  - family-names: "Chaudhary"
+    given-names: "Rishap Raj"
+version: "1.0"
+date-released: "2027-01-01"
+license: "MIT"
+repository-code: "https://github.com/rishaprajchaudhary/Moebix"
+url: "https://github.com/rishaprajchaudhary/Moebix"
+abstract: >-
+  Moebix is a zero-Python C++20/CUDA inference engine built on ggml that brings
+  training-free External LoopMoE execution (Norm-Matched Middle-Core Prefill RK2),
+  model-agnostic GGUF Thinking-Budget Auto-Close, fused topk_moe_cuda routing,
+  and optional zero-prefill KV/SSM-shared verification to frozen Sparse
+  Mixture-of-Experts and Hybrid SSM-MoE GGUF models on consumer 8 GB VRAM GPUs.
+keywords:
+  - mixture-of-experts
+  - looped-transformers
+  - ggml
+  - gguf
+  - cuda
+  - inference-engine
+  - test-time-compute
+  - sparse-moe
+references:
+  - type: article
+    title: "Scaling Laws for Looped Mixture of Experts"
+    authors:
+      - family-names: "Chen"
+        given-names: "Y."
+      - family-names: "Goyal"
+        given-names: "A."
+      - family-names: "Krishnamoorthi"
+        given-names: "R."
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2609.40316v1"
