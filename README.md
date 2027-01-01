@@ -9,7 +9,7 @@
 [![C++20 / CUDA](https://img.shields.io/badge/Engine-C%2B%2B20%20%2F%20CUDA-10b981.svg)](engine/)
 [![Sparse MoE Only](https://img.shields.io/badge/Models-Sparse%20MoE%20GGUF-7c3aed.svg)](#supported-sparse-moe-architectures)
 
-[Quick Start](#quick-start) · [Benchmarks](#verified-official-benchmarks) · [Technical Report](TECHNICAL_REPORT.md) ([PDF](docs/Moebix_v1.0_Technical_Report.pdf)) · [How It Works](#how-it-works) · [Supported Architectures](#supported-sparse-moe-architectures) · [API & CLI](#openai-api--cli-reference) · [License](#license)
+[Quick Start](#quick-start) · [Benchmarks](#verified-official-benchmarks) · [Technical Report](TECHNICAL_REPORT.md) · [How It Works](#how-it-works) · [Supported Architectures](#supported-sparse-moe-architectures) · [API & CLI](#openai-api--cli-reference) · [License](#license)
 
 </div>
 
@@ -256,7 +256,6 @@ third_party/ggml/        GGML headers & standalone backend sources (MIT License)
 Dockerfile               Multi-target CPU & NVIDIA CUDA container definitions (GHCR)
 .github/workflows/       Automated cross-platform Release binaries & GHCR package CI
 TECHNICAL_REPORT.md      Full methodology, architecture diagrams, 1-try benchmarks & negative ablations
-docs/                    Publication PDF edition (Moebix_v1.0_Technical_Report.pdf)
 CITATION.cff             Structured GitHub citation metadata
 LICENSE                  MIT License
 ```
