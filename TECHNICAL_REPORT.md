@@ -4,6 +4,7 @@
 
 - **Author:** Rishap Raj Chaudhary
 - **Version:** `v1.0` (2027)
+- **PDF Edition:** [docs/Moebix_v1.0_Technical_Report.pdf](docs/Moebix_v1.0_Technical_Report.pdf)
 - **DOI:** [10.6084/m9.figshare.35536444](https://doi.org/10.6084/m9.figshare.35536444)
 - **Repository:** https://github.com/rishaprajchaudhary/Moebix
 - **License:** MIT License ([LICENSE](LICENSE))
