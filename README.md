@@ -16,22 +16,24 @@
 
 Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2609.40316v1`), **Moebix** (`ext_loop`) brings **external middle-core RK2 recurrence**, **model-agnostic GGUF Thinking-Budget Auto-Close**, **fused `topk_moe_cuda` routers**, and optional **`0 ms`-prefill KV/SSM-shared verification** to any frozen Sparse MoE GGUF on a single **`8 GB` VRAM GPU** — with **zero Python runtime, zero retraining, and zero weight duplication**.
 
-- **Strictly 1-Try (`pass@1`, `0` retries):** Doubles High-Reasoning accuracy vs. original `llama.cpp` (**`35.3% → 70.5%`, `+35.3%`** across `156` fresh official items) while running **`9%` faster overall (`0.91×` wall time; `0.76×` on GPT-OSS 20B)** with **`0/156` empty cutoffs**.
+- **Strictly 1-Try (`pass@1`, `0` retries):** Raises High-Reasoning accuracy from **`35.3% → 70.5%` (`+35.3%`, `2.0×`)** vs. a standard single-pass (`R=1`) baseline across `156` official items at **`0.91×` wall time** (`0.76×` on GPT-OSS 20B) with **`0/156` empty cutoffs**.
 - **Pure Zero-Truncation RK2 Gain:** On `0%`-cutoff evaluations, pure frozen-weight RK2 looping adds **`+1.6%` to `+6.1%`** (`+6.1%` on 10-option `MMLU-Pro` for both Gemma 4 and GPT-OSS; `+4.8%` on the High-Reasoning non-empty subset, `88.7% → 93.5%`).
-- **Adaptive Multi-Branch Mode:** Unlocks up to **`74.4%`** on Gemma 4 & GPT-OSS High Reasoning, **`48.9%`** on `AIME 2026 I` (`+37.8%` vs. `llama.cpp`, `91.7%` on #1–#8), and **`75.7%`** (`+6.3%` ALL-5; `+9.8%` HARD-3) across `399` Non-Reasoning items.
+- **Adaptive Multi-Branch Mode:** Reaches **`74.4%`** on Gemma 4 & GPT-OSS High Reasoning, **`48.9%`** on `AIME 2026 I` (`+37.8%` over `R=1`, `91.7%` on #1–#8), and **`75.7%`** (`+6.3%` ALL-5; `+9.8%` HARD-3) across `399` Non-Reasoning items.
 
-![Fresh Strictly 1-Try Head-to-Head vs Original llama.cpp](assets/benchmark_1try_head_to_head.png)
+![Moebix External Loop (R=2) vs Standard Single-Pass (R=1)](assets/benchmark_1try_head_to_head.png)
 
 ---
 
 ## Where Moebix Fits in the Local MoE Ecosystem
 
-| Inference Engine | Core Problem Solved | Execution Model | Primary Value on Consumer Hardware |
+Moebix is built on [ggml](https://github.com/ggml-org/ggml) and is complementary to existing single-pass (`R=1`) runtimes:
+
+| Inference Engine | Core Focus | Execution Model | Primary Role on Consumer Hardware |
 | --- | --- | --- | --- |
-| **`llama.cpp`** *(ggml-org)* | **Universal Compatibility** | Single-pass (`R=1`) GGUF runtime | Broadest model & platform baseline |
-| **Strata** *(Niko1221)* | **VRAM Capacity Wall** | Hybrid VRAM / RAM / NVMe expert staging (`R=1`) | Run huge `100B+` MoEs on gaming PCs |
+| **`llama.cpp`** *(ggml-org)* | **Universal Foundation** | Single-pass (`R=1`) GGUF runtime | Broadest architecture, modality & hardware ecosystem |
+| **Strata** *(Niko1221)* | **VRAM Capacity Wall** | Hybrid VRAM / RAM / NVMe expert staging (`R=1`) | Fit massive `100B+` MoEs on consumer PCs |
 | **Colibri** *(JustVugg)* | **VRAM Capacity Wall** | Pure-C Hot / Warm / Cold NVMe expert streaming (`R=1`) | Stream frontier MoEs directly from SSD |
-| **Moebix** *(Ours)* | **Single-Pass Reasoning Wall** | **External LoopMoE (`R=2` RK2)** + **GGUF Thinking-Budget FSM** + **`0 ms`-Prefill Verification** | **Higher reasoning accuracy (`+20%` to `+35%` in 1 try; `0.91×` faster) from fast `20B–30B` Sparse MoEs on `8 GB` VRAM** |
+| **Moebix** *(Ours)* | **External Recurrence & Reasoning** | **External LoopMoE (`R=2` RK2)** + **GGUF Thinking-Budget FSM** + **`0 ms`-Prefill Verification** | **Turn frozen `20B–30B` Sparse MoEs into external looped reasoning models on `8 GB` VRAM** |
 
 > **Why Sparse MoE Only (`n_expert > 0`)?** Per `arXiv:2609.40316v1`, looping dense weights ($m = 1$) repeats identical parameters ($\Psi = 1$) and saturates quickly, whereas Sparse MoEs ($m = N_{\text{act}} / N_{\text{total}} \ll 1$) gain capacity from expert-path diversity ($\Psi(R) > 1$). **Moebix** strictly targets Sparse MoE & Hybrid SSM-MoE architectures and exposes exact $(N_{\text{act}}, N_{\text{total}}, m, g_{\text{eff}}, \rho_{\text{eff}})$ telemetry per request.
 
@@ -130,50 +132,50 @@ python packager/loop_packager.py <hf_model_dir> <out.gguf>
 
 ## Verified Official Benchmarks
 
-All evaluations ran on a single consumer **`8 GB` VRAM GPU** head-to-head against **untouched official `llama-server.exe`** on identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders.
+All evaluations compare **Standard Single-Pass (`R=1`) GGUF inference** against **Moebix External Loop (`R=2`)** on a single consumer **`8 GB` VRAM GPU** using identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders. *(For full reproducibility, the `R=1` standard single-pass reference baseline was measured using unmodified official `llama-server` with default settings.)*
 
-### 1. Fresh Strictly 1-Try (`pass@1`, `0` Retries) Head-to-Head (`282` Fresh Items × `2` Engines = `564` Runs)
+### 1. Single-Pass (`R=1`) vs. External Loop (`R=2`) — Strictly 1 Try (`282` Items × `2` = `564` Runs)
 
-Both engines ran fresh side-by-side (`verify_mode="off"`, `verify_branches=1`, zero retries, zero old checkpoints reused).
+Both runs executed strictly **1 try (`pass@1`, `verify_mode="off"`, `verify_branches=1`, zero retries)** under identical parameters.
 
 #### High Reasoning ON (`156` Official Items · `ctx=8192`, `T=0.6`, `top_p=0.95`, `top_k=40`, `seed=42`)
 
-| MoE Model | LiveCodeBench (`15`) | GPQA-Diamond (`15`) | AIME 2026 I (`15`) | MMLU-Pro (`33`) | **ALL-4 (`78`)** | Empty (`L → E`) | Non-Empty Subset (`L` vs `E`) | Wall (`E/L`) |
+| MoE Model | LiveCodeBench (`15`) | GPQA-Diamond (`15`) | AIME 2026 I (`15`) | MMLU-Pro (`33`) | **ALL-4 (`78`)** | Empty (`R=1 → R=2`) | Non-Empty Subset (`R=1` vs `R=2`) | Wall (`R=2 / R=1`) |
 | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |
 | **Gemma 4 26B-A4B** *(128E top-8)* | `33.3% → 60.0%` (**`+26.7%`**) | `6.7% → 66.7%` (**`+60.0%`**) | `0.0% → 46.7%` (**`+46.7%`**) | `39.4% → 81.8%` (**`+42.4%`**) | `24.4% → 67.9%` (**`+43.6%`**) | `57 → 0` | `19/21` vs **`21/21`** (`100%`) | `1.01×` |
 | **GPT-OSS 20B** *(32E top-4)* | `40.0% → 60.0%` (**`+20.0%`**) | `40.0% → 80.0%` (**`+40.0%`**) | `20.0% → 53.3%` (**`+33.3%`**) | `63.6% → 84.8%` (**`+21.2%`**) | `46.2% → 73.1%` (**`+26.9%`**) | `37 → 0` | `36/41` vs **`37/41`** (`90.2%`) | **`0.76×`** |
-| **COMBINED (`156` items)** | **`+23.3%`** | **`+50.0%`** | **`+40.0%`** | **`+31.8%`** | **`35.3% → 70.5%` (`+35.3%`)** | **`94 → 0`** | **`55/62 → 58/62 (+4.8%)`** | **`0.91×` (9% faster)** |
+| **COMBINED (`156` items)** | **`+23.3%`** | **`+50.0%`** | **`+40.0%`** | **`+31.8%`** | **`35.3% → 70.5%` (`+35.3%`)** | **`94 → 0`** | **`55/62 → 58/62 (+4.8%)`** | **`0.91×`** |
 
 #### Zero-Truncation Non-Reasoning (`126` Official Items · `ctx=4096`, Greedy `T=0.0`, `0%` Empty on Both)
 
-| MoE Model | MATH-500 (`30`) | MMLU-Pro (`33`) | **Total (`63`)** | Flips (`+ / -`) | Decode `tok/s` (`L` vs `E`) | Wall (`E/L`) |
+| MoE Model | MATH-500 (`30`) | MMLU-Pro (`33`) | **Total (`63`)** | Flips (`+ / -`) | Decode `tok/s` (`R=1` vs `R=2`) | Wall (`R=2 / R=1`) |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | **Gemma 4 26B-A4B** | `80.0% → 80.0%` (`+0.0%`) | `60.6% → 66.7%` (**`+6.1%`**) | `69.8% → 73.0%` (**`+3.2%`**) | `+3 / -1` | `29.5` vs `29.0` | `1.02×` |
 | **GPT-OSS 20B** | `60.0% → 53.3%` (`-6.7%`) | `60.6% → 66.7%` (**`+6.1%`**) | `60.3% → 60.3%` (`+0.0%`) | `+4 / -4` | `34.0` vs **`38.0`** (`+11.8%`) | **`0.87×`** |
-| **COMBINED (`126` items)** | `70.0% → 66.7%` | **`60.6% → 66.7%` (`+6.1%`)** | **`65.1% → 66.7%` (`+1.6%`)** | **`+7 / -5`** | — | **`0.95×` (5% faster)** |
+| **COMBINED (`126` items)** | `70.0% → 66.7%` | **`60.6% → 66.7%` (`+6.1%`)** | **`65.1% → 66.7%` (`+1.6%`)** | **`+7 / -5`** | — | **`0.95×`** |
 
-*Grand total across all **`282` fresh strictly 1-try evaluations**: `llama.cpp` **`137/282 (48.6%)`** → **Moebix `v3.1`** **`194/282 (68.8%, +20.2%)`** in **`0.92×` wall time (`8%` faster)**.*
+*Grand total across all **`282` strictly 1-try evaluations**: Standard Single-Pass (`R=1`) **`137/282 (48.6%)`** → **Moebix (`R=2`)** **`194/282 (68.8%, +20.2%)`** at **`0.92×` wall time**.*
 
 ---
 
 ### 2. Compute-Accuracy Scaling (`1-Try` vs `Multi-Branch`) & 3-MoE Ecosystem (`v3.1`)
 
-![1-Try Pure RK2 Isolation, Compute-Accuracy Modes & Speedup](assets/benchmark_1try_summary_and_modes.png)
+![Moebix Pure RK2 Isolation, Compute-Accuracy Modes & Efficiency](assets/benchmark_1try_summary_and_modes.png)
 
-![Universal Sparse MoE Engine v3.1 Across 3 MoE Families](assets/benchmark_3model_ecosystem.png)
+![Moebix v3.1 Across 3 Distinct Sparse MoE Families](assets/benchmark_3model_ecosystem.png)
 
-| Evaluation Suite | Gemma 4 26B-A4B *(Pure iSWA MoE)* | Nemotron-3 30B-A3B *(Hybrid SSM+MoE)* | GPT-OSS 20B *(MoE+Sinks)* | **Combined** | Wall (`E/L`) |
+| Evaluation Suite | Gemma 4 26B-A4B *(Pure iSWA MoE)* | Nemotron-3 30B-A3B *(Hybrid SSM+MoE)* | GPT-OSS 20B *(MoE+Sinks)* | **Combined** | Wall (`R=2 / R=1`) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | **High-Reasoning `ALL-4` — Strictly 1-Try (`156`)** | `24.4% → 67.9%` (`+43.6%`) | — | `46.2% → 73.1%` (`+26.9%`) | **`35.3% → 70.5%` (`+35.3%`)** | **`0.91×`** |
 | **High-Reasoning `ALL-4` — Multi-Branch (`234`)** | `24.4% → 74.4%` (`+50.0%`) | `28.2% → 59.0%` (`+30.8%`) | `53.8% → 74.4%` (`+20.5%`) | **`35.5% → 69.2%` (`+33.8%`)** | `1.79×` |
 | **`v3.1` AIME 2026 I (`45` Olympiad items)** | `0.0% → 53.3%` (`+53.3%`) | `6.7% →` **`40.0%`** (`+33.3%`) | `26.7% → 53.3%` (`+26.7%`) | **`11.1% → 48.9%` (`+37.8%`, `91.7%` #1–#8)** | `1.79×` |
 | **Non-Reasoning `ALL-5` — Multi-Branch (`399`)** | `78.2% → 82.7%` (`+4.5%`) | `63.9% → 69.2%` (`+5.3%`) | `66.2% → 75.2%` (`+9.0%`) | **`69.4% → 75.7%` (`+6.3%`; `+9.8%` HARD-3)** | `2.15–3.03×` |
-| **Raw Decode Speed (`tok/s`, `L` vs `E`)** | `28.1` vs `26.4` | `39.3` vs **`41.6`** (`+5.9%`) | `34.4` vs **`37.9`** (`+10.2%`) | Fused `topk_moe_cuda` + Static CUDA Graph | — |
+| **Raw Decode Speed (`tok/s`, `R=1` vs `R=2`)** | `28.1` vs `26.4` | `39.3` vs **`41.6`** (`+5.9%`) | `34.4` vs **`37.9`** (`+10.2%`) | Fused `topk_moe_cuda` + Static CUDA Graph | — |
 
 <details>
-<summary><strong>Honest Engineering Disclosures & Negative Ablations (Click to Expand)</strong></summary>
+<summary><strong>Transparent Attribution & Negative Ablations (Click to Expand)</strong></summary>
 
-1. **Pure RK2 vs. Thinking-Budget Attribution:** On zero-truncation frozen weights (`0%` empty cutoffs on both engines), pure external Prefill-RK2 contributes **`+1.6%`** across `126` Non-Reasoning items (`+6.1%` on `MMLU-Pro` for both MoEs) and **`+4.8%`** across `62` High-Reasoning items where `llama.cpp` finished cleanly (`88.7% → 93.5%`, winning on both models). In High Reasoning overall (`156` items), untouched stock `llama-server.exe --reasoning on` uses default unbounded `--reasoning-budget -1` and hits `60.3%` mid-thought empty cutoffs (`94/156`) at `ctx=8192`; **Moebix**'s generic GGUF Thinking-Budget Auto-Close cuts empty cutoffs to **`0.0%`**, combining with RK2 for **`+35.3%` (`35.3% → 70.5%`)** in **`0.91×` wall time**.
+1. **Pure RK2 vs. Thinking-Budget Attribution:** On zero-truncation frozen weights (`0%` empty cutoffs on both runs), pure external Prefill-RK2 contributes **`+1.6%`** across `126` Non-Reasoning items (`+6.1%` on `MMLU-Pro` for both MoEs) and **`+4.8%`** across `62` High-Reasoning items where the `R=1` baseline finished cleanly (`88.7% → 93.5%`, winning on both models). In High Reasoning overall (`156` items), the default `R=1` reference (`llama-server --reasoning on` with its default unbounded `--reasoning-budget -1`) hits `60.3%` mid-thought empty cutoffs (`94/156`) under `ctx=8192`; **Moebix**'s native GGUF Thinking-Budget Auto-Close cuts empty cutoffs to **`0.0%`**, combining with RK2 for **`+35.3%` (`35.3% → 70.5%`)** at **`0.91×` wall time**.
 2. **Negative Ablations Reported Honestly:** Sequential Pass-1→Pass-2 context carry (`v3`) caused anchor bias (`-13%` to `-17%`) and was removed. Selective decode RK2 (`decode_rk2_margin=1.0`) was mixed (`65.9%` at `1.13×` vs. `66.7%` at `0.95×` for `dm=0.0`), so `0.0` remains the default.
 3. **Consumer `8 GB` VRAM GGUF vs. Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` thinking tokens on H100/B200 GPUs; **Moebix** targets practical 4-bit GGUF reasoning under `8 GB` VRAM limits (`ctx=4096–8192`).
 
