@@ -48,14 +48,13 @@ Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2
 git clone --recursive https://github.com/rishaprajchaudhary/Moebix.git
 cd Moebix
 
-# Fastest build: link against prebuilt GGML/CUDA DLLs (e.g. from llama.cpp)
-cmake -B build-cuda -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DEXT_LOOP_LLAMA_CPP_DIR="D:/AI/llama-cpp"
+# NVIDIA CUDA (RTX 30 / 40 / 50 series — recommended)
+cmake --preset cuda-all
 cmake --build build-cuda -j 8
 
-# Standalone build using vendored third_party/ggml via CMakePresets
-cmake --preset cuda-blackwell
-cmake --build build-cuda -j 8
+# Or CPU-only build
+cmake --preset cpu
+cmake --build build-cpu -j 8
 ```
 
 ### 2. Run Directly in the Terminal (`run`)
@@ -234,8 +233,6 @@ trainer/                 Phase-2 External Loop Adapter (ELA) trainer skeleton
 third_party/ggml/        GGML headers & standalone backend sources (MIT License)
 WHITEPAPER.md            Full technical white paper (architecture, math, 1,920+ evals & ablations)
 LICENSE                  GNU General Public License v3.0 (GPL-3.0)
-IMPROVEMENTS.md          Engineering roadmap & verified benchmark history
-plan.md                  Norm-Matched Layer-Mode RK2 mathematical formulation & ablations
 ```
 
 ---

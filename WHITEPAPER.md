@@ -100,7 +100,7 @@ During Pass-1 decode, `ext_loop` computes exact per-token logit margin ($\text{t
 ## 3. Experimental Setup
 
 - **Hardware:** Single consumer CUDA GPU (`8 GB` VRAM), Windows 11, CUDA 12/13, 12 CPU threads.
-- **Baseline:** Untouched official `D:\AI\llama-cpp\llama-server.exe` (`-np 1 -t 12 -fa on --fit on --fit-target 320`, `--reasoning on` / `--reasoning-effort high` for High Reasoning; `--reasoning off` / `--reasoning-effort medium` for Non-Reasoning).
+- **Baseline:** Untouched official `llama-server.exe` (`llama.cpp`, `-np 1 -t 12 -fa on --fit on --fit-target 320`, `--reasoning on` / `--reasoning-effort high` for High Reasoning; `--reasoning off` / `--reasoning-effort medium` for Non-Reasoning).
 - **Models Evaluated (3 Distinct MoE Families, Identical GGUF Files):**
   1. **Gemma 4 26B-A4B** (`gemma-4-26B-A4B-it-UD-IQ4_NL.gguf`): Pure Transformer MoE, `30L`, `128` experts (top-8), GELU, iSWA `hd=512`.
   2. **GPT-OSS 20B** (`gpt-oss-20b-Q4_K_M.gguf`): MoE + Attention Sinks, `24L`, `32` experts (top-4), SwiGLU-OAI, SWA, Harmony protocol.

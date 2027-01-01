@@ -31,6 +31,10 @@ __pycache__/
 *.log
 *.jsonl
 
+# Internal planning & dev notes (kept local, excluded from GitHub)
+plan.md
+IMPROVEMENTS.md
+
 # Editor / OS
 .vscode/
 .idea/
