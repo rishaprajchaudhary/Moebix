@@ -39,7 +39,23 @@ Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2
 
 ## Quick Start
 
-### 1. Clone & Build from Source (Linux / macOS / Windows)
+### Option A: Docker / GitHub Packages (Fastest)
+
+```bash
+# NVIDIA CUDA GPU container
+docker run --gpus all --rm -p 8080:8080 -v /path/to/models:/models \
+    ghcr.io/rishaprajchaudhary/moebix:cuda \
+    serve --model /models/your-moe-model.gguf --host 0.0.0.0 --port 8080 --ctx-size 8192 --thinking
+
+# CPU container
+docker run --rm -p 8080:8080 -v /path/to/models:/models \
+    ghcr.io/rishaprajchaudhary/moebix:latest \
+    serve --model /models/your-moe-model.gguf --host 0.0.0.0 --port 8080 --ctx-size 8192 --thinking
+```
+
+Prebuilt binaries for **Linux x64**, **Windows x64**, and **macOS Apple Silicon (Metal)** are also published on the [Releases](https://github.com/rishaprajchaudhary/Moebix/releases) page.
+
+### Option B: Build from Source (Linux / macOS / Windows)
 
 Requires **CMake 3.16+**, a **C++20 compiler**, and your preferred GPU toolkit (CUDA, Vulkan, ROCm/HIP, Metal, or CPU-only).
 
@@ -235,6 +251,8 @@ engine/                  C++20/CUDA External LoopMoE runtime, orchestrator & Ope
 packager/                HuggingFace safetensors -> GGUF packager (loop_packager.py)
 trainer/                 Phase-2 External Loop Adapter (ELA) trainer skeleton
 third_party/ggml/        GGML headers & standalone backend sources (MIT License)
+Dockerfile               Multi-target CPU & NVIDIA CUDA container definitions (GHCR)
+.github/workflows/       Automated cross-platform Release binaries & GHCR package CI
 LICENSE                  MIT License
 ```
 

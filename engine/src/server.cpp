@@ -27,6 +27,7 @@ using socklen_t = int;
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+using SOCKET = int;
 #define CLOSESOCK close
 #define SOCK_ERR  (-1)
 #endif
