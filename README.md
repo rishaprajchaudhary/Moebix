@@ -158,17 +158,17 @@ Both runs executed strictly **1 try (`pass@1`, `verify_mode="off"`, `verify_bran
 
 ---
 
-### 2. Compute-Accuracy Scaling (`1-Try` vs `Multi-Branch`) & 3-MoE Ecosystem (`v3.1`)
+### 2. Compute-Accuracy Scaling (`1-Try` vs `Multi-Branch`) & 3-MoE Ecosystem (`v1.0`)
 
 ![Moebix Pure RK2 Isolation, Compute-Accuracy Modes & Efficiency](assets/benchmark_1try_summary_and_modes.png)
 
-![Moebix v3.1 Across 3 Distinct Sparse MoE Families](assets/benchmark_3model_ecosystem.png)
+![Moebix v1.0 Across 3 Distinct Sparse MoE Families](assets/benchmark_3model_ecosystem.png)
 
 | Evaluation Suite | Gemma 4 26B-A4B *(Pure iSWA MoE)* | Nemotron-3 30B-A3B *(Hybrid SSM+MoE)* | GPT-OSS 20B *(MoE+Sinks)* | **Combined** | Wall (`R=2 / R=1`) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | **High-Reasoning `ALL-4` — Strictly 1-Try (`156`)** | `24.4% → 67.9%` (`+43.6%`) | — | `46.2% → 73.1%` (`+26.9%`) | **`35.3% → 70.5%` (`+35.3%`)** | **`0.91×`** |
 | **High-Reasoning `ALL-4` — Multi-Branch (`234`)** | `24.4% → 74.4%` (`+50.0%`) | `28.2% → 59.0%` (`+30.8%`) | `53.8% → 74.4%` (`+20.5%`) | **`35.5% → 69.2%` (`+33.8%`)** | `1.79×` |
-| **`v3.1` AIME 2026 I (`45` Olympiad items)** | `0.0% → 53.3%` (`+53.3%`) | `6.7% →` **`40.0%`** (`+33.3%`) | `26.7% → 53.3%` (`+26.7%`) | **`11.1% → 48.9%` (`+37.8%`, `91.7%` #1–#8)** | `1.79×` |
+| **`AIME 2026 I` (`45` Olympiad items)** | `0.0% → 53.3%` (`+53.3%`) | `6.7% →` **`40.0%`** (`+33.3%`) | `26.7% → 53.3%` (`+26.7%`) | **`11.1% → 48.9%` (`+37.8%`, `91.7%` #1–#8)** | `1.79×` |
 | **Non-Reasoning `ALL-5` — Multi-Branch (`399`)** | `78.2% → 82.7%` (`+4.5%`) | `63.9% → 69.2%` (`+5.3%`) | `66.2% → 75.2%` (`+9.0%`) | **`69.4% → 75.7%` (`+6.3%`; `+9.8%` HARD-3)** | `2.15–3.03×` |
 | **Raw Decode Speed (`tok/s`, `R=1` vs `R=2`)** | `28.1` vs `26.4` | `39.3` vs **`41.6`** (`+5.9%`) | `34.4` vs **`37.9`** (`+10.2%`) | Fused `topk_moe_cuda` + Static CUDA Graph | — |
 
@@ -176,7 +176,7 @@ Both runs executed strictly **1 try (`pass@1`, `verify_mode="off"`, `verify_bran
 <summary><strong>Transparent Attribution & Negative Ablations (Click to Expand)</strong></summary>
 
 1. **Pure RK2 vs. Thinking-Budget Attribution:** On zero-truncation frozen weights (`0%` empty cutoffs on both runs), pure external Prefill-RK2 contributes **`+1.6%`** across `126` Non-Reasoning items (`+6.1%` on `MMLU-Pro` for both MoEs) and **`+4.8%`** across `62` High-Reasoning items where the `R=1` baseline finished cleanly (`88.7% → 93.5%`, winning on both models). In High Reasoning overall (`156` items), the default `R=1` reference (`llama-server --reasoning on` with its default unbounded `--reasoning-budget -1`) hits `60.3%` mid-thought empty cutoffs (`94/156`) under `ctx=8192`; **Moebix**'s native GGUF Thinking-Budget Auto-Close cuts empty cutoffs to **`0.0%`**, combining with RK2 for **`+35.3%` (`35.3% → 70.5%`)** at **`0.91×` wall time**.
-2. **Negative Ablations Reported Honestly:** Sequential Pass-1→Pass-2 context carry (`v3`) caused anchor bias (`-13%` to `-17%`) and was removed. Selective decode RK2 (`decode_rk2_margin=1.0`) was mixed (`65.9%` at `1.13×` vs. `66.7%` at `0.95×` for `dm=0.0`), so `0.0` remains the default.
+2. **Negative Ablations Reported Honestly:** Sequential Pass-1→Pass-2 context carry caused anchor bias (`-13%` to `-17%`) and was removed. Selective decode RK2 (`decode_rk2_margin=1.0`) was mixed (`65.9%` at `1.13×` vs. `66.7%` at `0.95×` for `dm=0.0`), so `0.0` remains the default.
 3. **Consumer `8 GB` VRAM GGUF vs. Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` thinking tokens on H100/B200 GPUs; **Moebix** targets practical 4-bit GGUF reasoning under `8 GB` VRAM limits (`ctx=4096–8192`).
 
 </details>
