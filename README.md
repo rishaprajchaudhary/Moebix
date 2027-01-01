@@ -4,12 +4,11 @@
 
 **Zero-Python C++20/CUDA External LoopMoE Inference Engine (`ext_loop`) for Frozen Sparse Mixture-of-Experts & Hybrid SSM-MoE GGUF Models on Consumer GPUs.**
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![White Paper](https://img.shields.io/badge/White%20Paper-WHITEPAPER.md-4f46e5.svg)](WHITEPAPER.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![C++20 / CUDA](https://img.shields.io/badge/Engine-C%2B%2B20%20%2F%20CUDA-10b981.svg)](engine/)
 [![Sparse MoE Only](https://img.shields.io/badge/Models-Sparse%20MoE%20GGUF-7c3aed.svg)](#supported-sparse-moe-architectures)
 
-[Quick Start](#quick-start) · [Benchmarks](#verified-official-benchmarks) · [How It Works](#how-it-works) · [Supported Architectures](#supported-sparse-moe-architectures) · [API & CLI](#openai-api--cli-reference) · [White Paper](WHITEPAPER.md) · [License](#license)
+[Quick Start](#quick-start) · [Benchmarks](#verified-official-benchmarks) · [How It Works](#how-it-works) · [Supported Architectures](#supported-sparse-moe-architectures) · [API & CLI](#openai-api--cli-reference) · [License](#license)
 
 </div>
 
@@ -115,7 +114,7 @@ python packager/loop_packager.py <hf_model_dir> <out.gguf>
 
 ## Verified Official Benchmarks
 
-All evaluations ran on a single consumer **`8 GB` VRAM GPU** head-to-head against **untouched official `llama-server.exe`** on identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders. Full methodology and ablations are in **[WHITEPAPER.md](WHITEPAPER.md)**.
+All evaluations ran on a single consumer **`8 GB` VRAM GPU** head-to-head against **untouched official `llama-server.exe`** on identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders.
 
 ### 1. Fresh Strictly 1-Try (`pass@1`, `0` Retries) Head-to-Head (`282` Fresh Items × `2` Engines = `564` Runs)
 
@@ -236,22 +235,21 @@ engine/                  C++20/CUDA External LoopMoE runtime, orchestrator & Ope
 packager/                HuggingFace safetensors -> GGUF packager (loop_packager.py)
 trainer/                 Phase-2 External Loop Adapter (ELA) trainer skeleton
 third_party/ggml/        GGML headers & standalone backend sources (MIT License)
-WHITEPAPER.md            Full technical white paper (architecture, math, 1,920+ evals & ablations)
-LICENSE                  GNU General Public License v3.0 (GPL-3.0)
+LICENSE                  MIT License
 ```
 
 ---
 
 ## Citation
 
-If you use **Moebix** or cite our white paper ([WHITEPAPER.md](WHITEPAPER.md)):
+If you use **Moebix** in your work, please cite:
 
 ```bibtex
 @misc{chaudhary2026moebix,
-  title        = {Moebix: Training-Free External Recurrence and Thinking-Budget Execution for Frozen Sparse Mixture-of-Experts on Consumer GPUs},
+  title        = {Moebix: External LoopMoE Inference Engine for Frozen Sparse Mixture-of-Experts on Consumer GPUs},
   author       = {Chaudhary, Rishap Raj},
   year         = {2026},
-  howpublished = {GitHub Technical White Paper, v3.1},
+  howpublished = {GitHub Repository},
   url          = {https://github.com/rishaprajchaudhary/Moebix}
 }
 ```
@@ -268,5 +266,4 @@ If you use **Moebix** or cite our white paper ([WHITEPAPER.md](WHITEPAPER.md)):
 
 ## License
 
-This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) for full details.
-Third-party components under `third_party/ggml/` remain under their respective upstream **MIT License** (`third_party/ggml/LICENSE`).
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.
