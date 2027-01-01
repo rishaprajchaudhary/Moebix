@@ -244,15 +244,6 @@ LICENSE                  GNU General Public License v3.0 (GPL-3.0)
 
 ---
 
-## Roadmap (`v4.0`)
-
-- [ ] **Batched Parallel Verification Decode (`B = 2..3`):** Decode verification branches simultaneously in one memory-bandwidth-amortized pass (`74.4%+` accuracy at near-1-try latency).
-- [ ] **Phase-2 External Loop Adapters (`.ela.gguf`):** Lightweight (`~30–80 MiB`) pass-conditioned router biases and low-rank `[S..E]` adapters trained via `trainer/` to unlock true expert-path diversity ($\Psi(R) > 1$) in strictly 1 try.
-- [ ] **Final-Channel Confidence Gating & `90%/10%` Adaptive Thinking Reserve:** Eliminate Harmony analysis-channel over-triggering and give hard Olympiad problems `+600–800` extra reasoning tokens.
-- [ ] **Hot-Expert Dynamic VRAM Cache:** Per-expert LRU GPU caching + async PCIe prefetching for fast `35B–120B` Sparse MoEs on `8 GB` VRAM.
-
----
-
 ## Citation
 
 If you use **Moebix** or cite our white paper ([WHITEPAPER.md](WHITEPAPER.md)):

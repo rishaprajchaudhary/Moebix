@@ -14,7 +14,7 @@ Looped Mixture-of-Experts (MoE) architectures demonstrate that applying depth re
 
 We present **`ext_loop` (`v3.1`)**, a zero-Python C++20/CUDA inference runtime purpose-built for **frozen Sparse MoE and Hybrid SSM-MoE GGUF models** (`n_expert > 0`, zero retraining, zero weight duplication). `ext_loop` combines four general, model-agnostic engine mechanisms: (1) **Middle-Core Norm-Matched Layer-Mode Midpoint RK2 (`R=2`)** executed inside a single fused GGML prefill graph with clean Pass-0 KV anchoring; (2) a **UTF-8-Safe Model-Agnostic GGUF Thinking-Budget Auto-Close FSM** that detects reasoning channel tags purely from embedded GGUF chat templates; (3) a **consumer-GPU fused MoE stack** featuring early-expanded `ggml_argsort_top_k` (`topk_moe_cuda` warp fusion), loop-core VRAM priority, AVX2 `CPU_REPACK`, and static CUDA Graph decode; and (4) optional **`0 ms`-prefill KV/SSM-shared confidence-gated verification** (`SC`, Derivation-Aware `SC_JUDGE`, and Sample-Trace `Refine`).
 
-Across **282 fresh strictly 1-try (`pass@1`, `0` retries)** evaluations head-to-head against untouched official `llama-server.exe` on **Gemma 4 26B-A4B** and **GPT-OSS 20B**, `ext_loop v3.1` doubles High-Reasoning accuracy from **`35.3%` to `70.5%` (`+35.3%`)** while running **`9%` faster overall (`0.91×` wall time; `0.76×` on GPT-OSS)** and eliminating mid-thought empty cutoffs (`60.3% → 0.0%`). On strictly zero-truncation slices (`0%` empty cutoffs on both engines), pure frozen-weight RK2 looping alone yields a reproducible **`+1.6%` to `+6.1%`** lift (`+6.1%` on 10-option `MMLU-Pro` for both models; `+4.8%` on the High-Reasoning non-empty subset, `88.7% → 93.5%`). With adaptive multi-branch enabled across **3 distinct MoE architectures** (adding Hybrid Mamba-2 SSM+MoE **Nemotron-3 30B-A3B**), `ext_loop` reaches **`74.4%`** on Gemma 4 & GPT-OSS High Reasoning, **`48.9%`** on `AIME 2026 I` (`+37.8%` vs `llama.cpp`, `91.7%` on #1–#8), and **`75.7%`** (`+6.3%` ALL-5; `+9.8%` HARD-3) across `399` Non-Reasoning items. We also report negative ablations (sequential carry degradation and mixed selective decode RK2) and discuss the physical limits of frozen-weight recurrence alongside our Phase-2 External Loop Adapter (`ELA`) roadmap.
+Across **282 fresh strictly 1-try (`pass@1`, `0` retries)** evaluations head-to-head against untouched official `llama-server.exe` on **Gemma 4 26B-A4B** and **GPT-OSS 20B**, `ext_loop v3.1` doubles High-Reasoning accuracy from **`35.3%` to `70.5%` (`+35.3%`)** while running **`9%` faster overall (`0.91×` wall time; `0.76×` on GPT-OSS)** and eliminating mid-thought empty cutoffs (`60.3% → 0.0%`). On strictly zero-truncation slices (`0%` empty cutoffs on both engines), pure frozen-weight RK2 looping alone yields a reproducible **`+1.6%` to `+6.1%`** lift (`+6.1%` on 10-option `MMLU-Pro` for both models; `+4.8%` on the High-Reasoning non-empty subset, `88.7% → 93.5%`). With adaptive multi-branch enabled across **3 distinct MoE architectures** (adding Hybrid Mamba-2 SSM+MoE **Nemotron-3 30B-A3B**), `ext_loop` reaches **`74.4%`** on Gemma 4 & GPT-OSS High Reasoning, **`48.9%`** on `AIME 2026 I` (`+37.8%` vs `llama.cpp`, `91.7%` on #1–#8), and **`75.7%`** (`+6.3%` ALL-5; `+9.8%` HARD-3) across `399` Non-Reasoning items. We also report negative ablations (sequential carry degradation and mixed selective decode RK2) and discuss the physical limits of frozen-weight recurrence alongside future research directions.
 
 ---
 
@@ -167,18 +167,18 @@ Scientific integrity requires reporting negative experiments alongside wins:
 
 ---
 
-## 6. Limitations, Attribution & `v4.0` Roadmap
+## 6. Limitations, Attribution & Future Work
 
 ### Transparent Mechanism Attribution
 - **Pure Frozen-Weight Recurrence Ceiling:** On zero-truncation items (`0%` empty cutoffs on both engines), pure frozen-weight RK2 looping contributes a real **`+1.6%` to `+6.1%`** gain (`+4.8%` on the `62`-item High-Reasoning non-empty subset). Achieving larger *pure* single-pass jumps akin to natively trained Looped-MoE models (e.g., Inkling 2 Mini) is physically bounded when routers remain frozen, because an untrained router selects nearly identical experts across passes.
 - **Thinking-Budget Attribution:** The majority of the `+35.3%` High-Reasoning 1-try jump (`35.3% → 70.5%`) comes from eliminating stock `llama.cpp`'s `60.3%` mid-thought empty cutoffs (`--reasoning-budget -1` default) under `8 GB` VRAM context budgets (`ctx = 8192`).
 - **Consumer GGUF vs Datacenter BF16:** Official model cards evaluate BF16 weights with `16K–65K` reasoning tokens on H100/B200 GPUs; our benchmarks evaluate practical local 4-bit GGUF deployment on an `8 GB` VRAM GPU.
 
-### `v4.0` Engineering Roadmap
-1. **Batched Parallel Verification Decode (`B = 2..3`):** Decode verification branches simultaneously in one memory-bandwidth-amortized pass to achieve multi-branch accuracy (`74.4%+`) at near-1-try latency (`~1.2×`).
-2. **Phase-2 External Loop Adapters (`.ela.gguf`):** Train lightweight (`~30–80 MiB`) pass-conditioned router biases and low-rank residual adapters on `[S..E]` via `trainer/` to unlock genuine expert-path diversity ($\Psi(R) > 1$) inside strictly 1 try without retraining base weights.
-3. **Final-Channel-Only Confidence Gating & `90%/10%` Adaptive Thinking Reserve:** Prevent Harmony analysis-channel entropy from saturating multi-branch triggers on easy prompts, and reclaim `+600–800` extra reasoning tokens on hard Olympiad problems.
-4. **Dynamic Hot-Expert VRAM Cache:** Replace static layer offloading with LRU per-expert caching and async PCIe prefetching for fast `35B–120B` Sparse MoE execution on `8 GB` VRAM.
+### Future Research Directions
+1. **Batched Parallel Verification Decode (`B = 2..3`):** Decoding verification branches simultaneously in a single memory-bandwidth-amortized pass to approach 1-try wall time while retaining multi-branch accuracy.
+2. **External Loop Adapters (`.ela.gguf`):** Training lightweight pass-conditioned router biases and low-rank residual adapters on `[S..E]` to increase expert-path diversity ($\Psi(R) > 1$) inside strictly 1 try without retraining base weights.
+3. **Final-Channel Confidence Gating & Adaptive Thinking Reserves:** Separating thought-channel and answer-channel entropy to reduce unnecessary verification passes and reclaim reasoning tokens on hard math problems.
+4. **Dynamic Hot-Expert VRAM Caching:** Exploring LRU per-expert GPU caching and async PCIe prefetching for larger Sparse MoEs on `8 GB` VRAM.
 
 ---
 
