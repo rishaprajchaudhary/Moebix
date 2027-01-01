@@ -1,0 +1,39 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "cuda-blackwell",
+      "displayName": "Hybrid GPU+CPU via NVIDIA CUDA (RTX 50-series sm_120)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-cuda",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GGML_CUDA": "ON",
+        "CMAKE_CUDA_ARCHITECTURES": "120",
+        "GGML_CUDA_F16": "ON"
+      }
+    },
+    {
+      "name": "cuda-all",
+      "displayName": "Hybrid GPU+CPU via NVIDIA CUDA (RTX 30/40/50 sm_86;89;120)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-cuda",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GGML_CUDA": "ON",
+        "CMAKE_CUDA_ARCHITECTURES": "86;89;120",
+        "GGML_CUDA_F16": "ON"
+      }
+    },
+    {
+      "name": "cpu",
+      "displayName": "CPU Only (Release, Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-cpu",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GGML_OPENMP": "OFF"
+      }
+    }
+  ]
+}

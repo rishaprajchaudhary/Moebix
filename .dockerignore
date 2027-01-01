@@ -1,0 +1,14 @@
+.git
+model/
+*.gguf
+*.bin
+*.safetensors
+build/
+build-*/
+.venv/
+packager/.venv/
+__pycache__/
+*.log
+*.jsonl
+plan.md
+IMPROVEMENTS.md
