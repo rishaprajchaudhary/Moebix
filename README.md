@@ -22,6 +22,8 @@ Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2
 
 ![Moebix External Loop (R=2) vs Standard Single-Pass (R=1)](assets/benchmark_1try_head_to_head.png)
 
+> **Research Goal & Reference Standard:** Moebix is **not a rival to `llama.cpp`**. Like an IEEE reference baseline in systems engineering, unmodified `llama.cpp` (`llama-server`, `R=1`) serves here as the **industry reference standard for single-pass GGUF execution**. Moebix is built on `ggml` to test and deliver one focused idea: **whether training-free external looping (`R=2`) on frozen Sparse MoE weights can run practically on `8 GB` VRAM and measurably improve reasoning accuracy over standard single-pass execution.**
+
 ---
 
 ## Where Moebix Fits in the Local MoE Ecosystem
@@ -132,7 +134,7 @@ python packager/loop_packager.py <hf_model_dir> <out.gguf>
 
 ## Verified Official Benchmarks
 
-All evaluations compare **Standard Single-Pass (`R=1`) GGUF inference** against **Moebix External Loop (`R=2`)** on a single consumer **`8 GB` VRAM GPU** using identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders. *(For full reproducibility, the `R=1` standard single-pass reference baseline was measured using unmodified official `llama-server` with default settings.)*
+All evaluations measure **Moebix External Loop (`R=2`)** against the **standard single-pass (`R=1`) GGUF reference baseline** (`llama-server`, unmodified default settings — used strictly as the industry reference standard, not as a competitor) on a single consumer **`8 GB` VRAM GPU** with identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders.
 
 ### 1. Single-Pass (`R=1`) vs. External Loop (`R=2`) — Strictly 1 Try (`282` Items × `2` = `564` Runs)
 
