@@ -42,27 +42,34 @@ Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2
 
 ## Quick Start
 
-### 1. Clone & Build from Source (C++20 / CUDA / Ninja)
+### 1. Clone & Build from Source (Linux / macOS / Windows)
+
+Requires **CMake 3.16+**, a **C++20 compiler**, and your preferred GPU toolkit (CUDA, Vulkan, ROCm/HIP, Metal, or CPU-only).
 
 ```bash
 git clone --recursive https://github.com/rishaprajchaudhary/Moebix.git
 cd Moebix
 
-# NVIDIA CUDA (RTX 30 / 40 / 50 series — recommended)
-cmake --preset cuda-all
-cmake --build build-cuda -j 8
+# NVIDIA CUDA
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON
+cmake --build build --parallel
 
-# Or CPU-only build
-cmake --preset cpu
-cmake --build build-cpu -j 8
+# Other supported backends (pick one):
+#   Apple Silicon (Metal):  cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=ON
+#   AMD / Intel (Vulkan):   cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON
+#   AMD ROCm (HIP):         cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_HIP=ON
+#   CPU-only:               cmake -B build -DCMAKE_BUILD_TYPE=Release
 ```
+
+*(On Windows, the compiled binary is `./build/ext_loop_moe_engine.exe`.)*
 
 ### 2. Run Directly in the Terminal (`run`)
 
+Works with any Sparse MoE or Hybrid SSM-MoE `.gguf` model:
+
 ```bash
-# High-Reasoning CLI generation on any Sparse MoE GGUF
-./build-cuda/ext_loop_moe_engine.exe run \
-    --model model/gemma-4-26B-A4B-it-UD-IQ4_NL.gguf \
+./build/ext_loop_moe_engine run \
+    --model /path/to/your-moe-model.gguf \
     --prompt "Find all positive integers n such that n^2 + 19 is a perfect square." \
     --chat --thinking --ctx-size 8192 --n-predict 4096 --stream
 ```
@@ -71,8 +78,8 @@ cmake --build build-cpu -j 8
 
 ```bash
 # Start local HTTP/SSE server + Web UI at http://127.0.0.1:8080
-./build-cuda/ext_loop_moe_engine.exe serve \
-    --model model/gpt-oss-20b-Q4_K_M.gguf \
+./build/ext_loop_moe_engine serve \
+    --model /path/to/your-moe-model.gguf \
     --ctx-size 8192 --thinking --port 8080
 ```
 
@@ -84,7 +91,7 @@ Query with any OpenAI SDK, coding agent, or `curl`:
 curl http://127.0.0.1:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-oss-20b-Q4_K_M.gguf",
+    "model": "your-moe-model.gguf",
     "messages": [{"role": "user", "content": "Prove that sqrt(2) is irrational."}],
     "temperature": 0.6, "top_p": 0.95, "top_k": 40,
     "max_tokens": 4096, "enable_thinking": true, "verify_mode": "off"
@@ -94,10 +101,10 @@ curl http://127.0.0.1:8080/v1/chat/completions \
 ### 4. Inspect Hardware, Download Models & Benchmark (`list` / `pull` / `bench`)
 
 ```bash
-./build-cuda/ext_loop_moe_engine.exe --list-devices
-./build-cuda/ext_loop_moe_engine.exe list --models-dir ./model
-./build-cuda/ext_loop_moe_engine.exe bench --model model/gpt-oss-20b-Q4_K_M.gguf
-./build-cuda/ext_loop_moe_engine.exe pull <gguf-url> --out model.gguf
+./build/ext_loop_moe_engine --list-devices
+./build/ext_loop_moe_engine list --models-dir /path/to/models
+./build/ext_loop_moe_engine bench --model /path/to/your-moe-model.gguf
+./build/ext_loop_moe_engine pull <gguf-url> --out model.gguf
 ```
 
 ### 5. Pack a HuggingFace MoE Model to GGUF (`packager`)
