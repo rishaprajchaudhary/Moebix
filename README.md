@@ -22,13 +22,11 @@ Inspired by Meta AI's ***Scaling Laws for Looped Mixture of Experts*** (`arXiv:2
 
 ![Moebix External Loop (R=2) vs Standard Single-Pass (R=1)](assets/benchmark_1try_head_to_head.png)
 
-> **Research Goal & Reference Standard:** Moebix is **not a rival to `llama.cpp`**. Like an IEEE reference baseline in systems engineering, unmodified `llama.cpp` (`llama-server`, `R=1`) serves here as the **industry reference standard for single-pass GGUF execution**. Moebix is built on `ggml` to test and deliver one focused idea: **whether training-free external looping (`R=2`) on frozen Sparse MoE weights can run practically on `8 GB` VRAM and measurably improve reasoning accuracy over standard single-pass execution.**
-
 ---
 
 ## Where Moebix Fits in the Local MoE Ecosystem
 
-Moebix is built on [ggml](https://github.com/ggml-org/ggml) and is complementary to existing single-pass (`R=1`) runtimes:
+Moebix is built on [ggml](https://github.com/ggml-org/ggml) to evaluate whether **training-free external looping (`R=2`)** improves reasoning accuracy on frozen Sparse MoE GGUF models on consumer GPUs, using unmodified `llama.cpp` as the **standard single-pass (`R=1`) reference**:
 
 | Inference Engine | Core Focus | Execution Model | Primary Role on Consumer Hardware |
 | --- | --- | --- | --- |
@@ -134,7 +132,7 @@ python packager/loop_packager.py <hf_model_dir> <out.gguf>
 
 ## Verified Official Benchmarks
 
-All evaluations measure **Moebix External Loop (`R=2`)** against the **standard single-pass (`R=1`) GGUF reference baseline** (`llama-server`, unmodified default settings — used strictly as the industry reference standard, not as a competitor) on a single consumer **`8 GB` VRAM GPU** with identical GGUFs, identical prompts, identical budgets, identical sampling, and identical automated graders.
+All benchmarks evaluate **Moebix External Loop (`R=2`)** against unmodified official `llama.cpp` (`llama-server`) as the **standard single-pass (`R=1`) GGUF reference** on a single `8 GB` VRAM GPU — using identical GGUFs, identical prompts, identical context/token budgets, identical sampling, and identical automated graders.
 
 ### 1. Single-Pass (`R=1`) vs. External Loop (`R=2`) — Strictly 1 Try (`282` Items × `2` = `564` Runs)
 
