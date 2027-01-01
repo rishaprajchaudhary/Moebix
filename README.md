@@ -79,16 +79,24 @@ cmake --build build --parallel
 
 *(On Windows, the compiled binary is `./build/ext_loop_moe_engine.exe`.)*
 
-### 2. Run Directly in the Terminal (`run`)
+### 2. Interactive Terminal CLI (`chat`) & One-Shot (`run`)
 
 Works with any Sparse MoE or Hybrid SSM-MoE `.gguf` model:
 
 ```bash
+# Launch interactive Moebix terminal REPL (live RK2 core map, /think, /thought hide, /beta, /read, /stats)
+./build/ext_loop_moe_engine chat \
+    --model /path/to/your-moe-model.gguf \
+    --thinking --ctx-size 8192
+
+# One-shot non-interactive generation
 ./build/ext_loop_moe_engine run \
     --model /path/to/your-moe-model.gguf \
     --prompt "Find all positive integers n such that n^2 + 19 is a perfect square." \
     --chat --thinking --ctx-size 8192 --n-predict 4096 --stream
 ```
+
+![Moebix Interactive Terminal CLI — Live RK2 Layer-Core Map, Streaming Reasoning & LoopMoE Telemetry](assets/moebix_cli_preview.png)
 
 ### 3. Launch OpenAI-Compatible Server + Built-In Web UI (`serve`)
 
@@ -98,6 +106,8 @@ Works with any Sparse MoE or Hybrid SSM-MoE `.gguf` model:
     --model /path/to/your-moe-model.gguf \
     --ctx-size 8192 --thinking --port 8080
 ```
+
+![Moebix Built-In Web UI — Collapsible Reasoning, Live RK2 Telemetry & Zero-Dependency Local Interface](assets/moebix_webui_preview.png)
 
 Query with any OpenAI SDK, coding agent, or `curl`:
 
@@ -246,11 +256,11 @@ Both runs executed strictly **1 try (`pass@1`, `verify_mode="off"`, `verify_bran
 ## Repository Layout
 
 ```text
-assets/                  Logo, banner, social preview & publication benchmark charts
-engine/                  C++20/CUDA External LoopMoE runtime, orchestrator & OpenAI HTTP/SSE server
-  include/               ext_loop.hpp, looped_engine.hpp, planner.hpp, tokenizer.hpp, ...
+assets/                  Logo, banner, social preview, CLI/Web UI screenshots & publication benchmark charts
+engine/                  C++20/CUDA External LoopMoE runtime, interactive CLI & OpenAI HTTP/SSE server
+  include/               ext_loop.hpp, looped_engine.hpp, planner.hpp, tokenizer.hpp, cli_repl.hpp, web_ui.hpp, ...
   src/                   looped_engine.cpp, arch_registry.cpp, request_scheduler.cpp,
-                         kv_slot_manager.cpp, loop_policy.cpp, planner.cpp, tokenizer.cpp, server.cpp, main.cpp
+                         kv_slot_manager.cpp, loop_policy.cpp, planner.cpp, tokenizer.cpp, cli_repl.cpp, server.cpp, main.cpp
 packager/                HuggingFace safetensors -> GGUF packager (loop_packager.py)
 third_party/ggml/        GGML headers & standalone backend sources (MIT License)
 Dockerfile               Multi-target CPU & NVIDIA CUDA container definitions (GHCR)

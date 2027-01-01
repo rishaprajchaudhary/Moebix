@@ -734,14 +734,21 @@ dialog.cfg-dlg::backdrop { background: rgba(0,0,0,0.52); backdrop-filter: blur(2
   }
   function cleanMathText(s) {
     return s
-      .replace(/\\boxed\{([^{}]+)\}/g, '<span class="math-box">$1</span>')
+      .replace(/\\[,;:!]|\\q?quad\b/g, " ")
+      .replace(/\\mathbb\{?\s*Z\s*\}?/g, "\u2124").replace(/\\mathbb\{?\s*N\s*\}?/g, "\u2115")
+      .replace(/\\mathbb\{?\s*R\s*\}?/g, "\u211d").replace(/\\mathbb\{?\s*Q\s*\}?/g, "\u211a")
+      .replace(/\\in\b/g, "\u2208").replace(/\\notin\b/g, "\u2209").replace(/\\infty\b/g, "\u221e")
       .replace(/\\times\b/g, "\u00d7").replace(/\\cdot\b/g, "\u00b7")
       .replace(/\\le\b|\\leq\b/g, "\u2264").replace(/\\ge\b|\\geq\b/g, "\u2265")
       .replace(/\\ne\b|\\neq\b/g, "\u2260").replace(/\\pm\b/g, "\u00b1")
-      .replace(/\\rightarrow\b|\\to\b/g, "\u2192").replace(/\\implies\b/g, "\u21d2")
+      .replace(/\\rightarrow\b|\\to\b/g, "\u2192")
+      .replace(/\\Long(?:right|left)arrow\b|\\Rightarrow\b|\\implies\b/g, "\u21d2")
+      .replace(/\\iff\b|\\Leftrightarrow\b/g, "\u21d4")
       .replace(/\\sqrt\{([^{}]+)\}/g, "\u221a($1)")
       .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)")
       .replace(/\\text\{([^{}]+)\}/g, "$1")
+      .replace(/\^\{2\}/g, "\u00b2").replace(/\^\{3\}/g, "\u00b3").replace(/\^\{([^{}]+)\}/g, "^$1")
+      .replace(/\\boxed\{([^{}]+)\}/g, (_, x) => `<span class="math-box">${x.trim()}</span>`)
       .replace(/\\\(|\\\)|\\\[|\\\]/g, "");
   }
   function inlineMd(t) {

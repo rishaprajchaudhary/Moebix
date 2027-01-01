@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // main.cpp — Unified CLI + OpenAI HTTP/SSE server for General External LoopMoE.
 // Single canonical external loop: Norm-Matched MoE Layer-Mode RK2 (default ON).
+#include "cli_repl.hpp"
 #include "ext_loop.hpp"
 #include "looped_engine.hpp"
 #include "orchestrator/loop_policy.hpp"
@@ -25,10 +26,11 @@ namespace {
 
 void usage(const char * argv0) {
     std::printf(
-"ext_loop_moe_engine — General External LoopMoE inference engine\n"
+"Moebix (ext_loop_moe_engine) — External LoopMoE inference engine\n"
 "External looping is ON by default: Norm-Matched MoE Layer-Mode RK2 (rk_beta=0.15, shared KV).\n\n"
 "Subcommands:\n"
-"  %s run    --model FILE.gguf [options]   run looped generation\n"
+"  %s chat   --model FILE.gguf [options]   interactive Moebix terminal REPL\n"
+"  %s run    --model FILE.gguf [options]   one-shot (with --prompt) or interactive chat\n"
 "  %s serve  [--model FILE.gguf] [--host 127.0.0.1] [--port 8080] [options]\n"
 "  %s list   [--models-dir DIR] [--model FILE]  list models & RAM/VRAM fit\n"
 "  %s pull   <url> [--out NAME.gguf] [--models-dir DIR]\n"
@@ -36,10 +38,11 @@ void usage(const char * argv0) {
 "Options:\n"
 "  --model FILE            GGUF model path or registered alias\n"
 "  --models-dir DIR        model registry directory [~/.extloop/models]\n"
-"  --prompt TEXT           prompt text\n"
+"  --prompt TEXT           prompt text (omit in 'run'/'chat' for interactive REPL)\n"
 "  --tokens F              read token ids from file (one int per line)\n"
 "  --chat                  wrap --prompt in model chat template\n"
-"  --thinking              enable model thought/reasoning channel in --chat\n"
+"  --thinking              enable model thought/reasoning channel in --chat / chat\n"
+"  --thought-display M     terminal reasoning display: dim|hide|raw [dim]\n"
 "  --n-predict N           tokens to generate            [128]\n"
 "  --ctx-size N            context size                  [min(model, 4096)]\n"
 "  --batch-size N          prefill chunk size            [auto: 512 CUDA, 64 CPU, 32 Vulkan]\n"
@@ -68,7 +71,7 @@ void usage(const char * argv0) {
 "  --verbose               print detailed telemetry\n"
 "  --bench                 timing telemetry only (no text output)\n"
 "  --dump-logits FILE      dump final logits as raw F32 floats\n",
-        argv0, argv0, argv0, argv0, argv0);
+        argv0, argv0, argv0, argv0, argv0, argv0);
 }
 
 void print_telemetry(const LoopedEngine & eng, const Telemetry & T) {
@@ -110,11 +113,13 @@ void print_telemetry(const LoopedEngine & eng, const Telemetry & T) {
 } // namespace
 
 int main(int argc, char ** argv) {
+    init_console_utf8_ansi();
+
     std::string cmd = "run";
     int arg_start = 1;
     if (argc >= 2) {
         std::string first = argv[1];
-        if (first == "run" || first == "serve" || first == "list" || first == "pull" || first == "bench") {
+        if (first == "chat" || first == "run" || first == "serve" || first == "list" || first == "pull" || first == "bench") {
             cmd = first;
             arg_start = 2;
         } else if (first == "--help" || first == "-h") {
@@ -126,8 +131,10 @@ int main(int argc, char ** argv) {
     EngineParams p;
     std::string model_path, models_dir, prompt_text, tokens_file, dump_path;
     std::string host = "127.0.0.1", pull_url, pull_out;
+    std::string thought_display = "dim";
     int port = 8080;
     bool chat = false, stream_out = false;
+    bool n_predict_set = false, verify_mode_set = false, temp_set = false;
 
     for (int i = arg_start; i < argc; i++) {
         auto next = [&](const char * what) -> std::string {
@@ -144,8 +151,9 @@ int main(int argc, char ** argv) {
         else if (a == "--tokens")             tokens_file  = next("--tokens");
         else if (a == "--chat")               chat = true;
         else if (a == "--thinking")           p.enable_thinking = true;
+        else if (a == "--thought-display")    thought_display = next("--thought-display");
         else if (a == "--stream")             stream_out = true;
-        else if (a == "--n-predict")          p.n_predict  = std::atoi(next("--n-predict").c_str());
+        else if (a == "--n-predict")          { p.n_predict  = std::atoi(next("--n-predict").c_str()); n_predict_set = true; }
         else if (a == "--ctx-size")           p.ctx_size   = std::atoi(next("--ctx-size").c_str());
         else if (a == "--batch-size")         p.batch_size = std::atoi(next("--batch-size").c_str());
         else if (a == "--kv-type")            p.kv_type    = parse_kv_type(next("--kv-type"));
@@ -170,11 +178,11 @@ int main(int argc, char ** argv) {
         else if (a == "--decode-rk2-margin")  p.decode_rk2_margin = std::clamp((float) std::atof(next("--decode-rk2-margin").c_str()), 0.0f, 20.0f);
         else if (a == "--loop-rk-norm-match") p.loop_rk_norm_match = true;
         else if (a == "--no-rk-norm-match")   p.loop_rk_norm_match = false;
-        else if (a == "--verify-mode")        p.verify_mode = next("--verify-mode");
+        else if (a == "--verify-mode")        { p.verify_mode = next("--verify-mode"); verify_mode_set = true; }
         else if (a == "--verify-branches")    p.verify_branches = std::clamp(std::atoi(next("--verify-branches").c_str()), 1, 9);
         else if (a == "--verify-temp")        p.verify_temp = std::clamp((float) std::atof(next("--verify-temp").c_str()), 0.1f, 1.5f);
         else if (a == "--verify-margin")      p.verify_margin_thresh = (float) std::atof(next("--verify-margin").c_str());
-        else if (a == "--temp")               p.temperature    = (float) std::atof(next("--temp").c_str());
+        else if (a == "--temp")               { p.temperature    = (float) std::atof(next("--temp").c_str()); temp_set = true; }
         else if (a == "--top-k")              p.top_k          = std::atoi(next("--top-k").c_str());
         else if (a == "--top-p")              p.top_p          = (float) std::atof(next("--top-p").c_str());
         else if (a == "--min-p")              p.min_p          = (float) std::atof(next("--min-p").c_str());
@@ -263,6 +271,15 @@ int main(int argc, char ** argv) {
 
         if (cmd == "bench") {
             if (model_path.empty()) { usage(argv[0]); return 2; }
+
+        // Interactive Moebix CLI REPL ('chat' subcommand, or 'run' with no --prompt/--tokens)
+        if (cmd == "chat" || (cmd == "run" && prompt_text.empty() && tokens_file.empty() && !p.bench && dump_path.empty())) {
+            if (!n_predict_set)   p.n_predict   = 2048;
+            if (!verify_mode_set) p.verify_mode = "off";
+            if (!temp_set)        p.temperature = p.enable_thinking ? 0.6f : 0.7f;
+            RequestScheduler sched(mgr);
+            return run_interactive_cli(mgr, sched, model_path, p, thought_display);
+        }
             LoopedEngine eng;
             if (!eng.load(model_path, p)) return 1;
             std::string pr = prompt_text.empty() ? "hello world" : prompt_text;
@@ -304,6 +321,15 @@ int main(int argc, char ** argv) {
         }
 
         if (model_path.empty()) { usage(argv[0]); return 2; }
+
+        // Interactive Moebix CLI REPL ('chat' subcommand, or 'run' with no --prompt/--tokens)
+        if (cmd == "chat" || (cmd == "run" && prompt_text.empty() && tokens_file.empty() && !p.bench && dump_path.empty())) {
+            if (!n_predict_set)   p.n_predict   = 2048;
+            if (!verify_mode_set) p.verify_mode = "off";
+            if (!temp_set)        p.temperature = p.enable_thinking ? 0.6f : 0.7f;
+            RequestScheduler sched(mgr);
+            return run_interactive_cli(mgr, sched, model_path, p, thought_display);
+        }
 
         // Route CLI 'run' through RequestScheduler when P0 external verification loop is enabled.
         const bool use_verify_sched = (p.verify_mode != "off" && p.verify_mode != "none" && dump_path.empty() && !stream_out);
