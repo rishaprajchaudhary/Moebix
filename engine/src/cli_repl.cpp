@@ -365,7 +365,7 @@ void print_banner(const LoopedEngine & eng, const std::string & model_id,
     const std::string rule = make_rule(68);
 
     print_wordmark();
-    std::printf("  %sExternal LoopMoE Inference Engine%s  %s%s%s  %sv1.0.4%s  %s%s%s  %sNorm-Matched RK2 (R=2)%s\n",
+    std::printf("  %sExternal LoopMoE Inference Engine%s  %s%s%s  %sv1.0.5%s  %s%s%s  %sNorm-Matched RK2 (R=2)%s\n",
                 c_dim(), c_reset(), c_dim(), kDot, c_reset(),
                 c_em(), c_reset(), c_dim(), kDot, c_reset(),
                 c_cobalt(), c_reset());
@@ -561,11 +561,32 @@ int run_interactive_cli(ModelManager & mgr,
                                                 : CliStreamFormatter::Mode::Dim;
         CliStreamFormatter fmt(mode_enum, opens_in_thought);
 
+        std::string utf8_buf;
+        auto flush_utf8 = [&](bool flush_all) {
+            if (utf8_buf.empty()) return;
+            size_t len = utf8_buf.size();
+            if (!flush_all) {
+                size_t i = 0;
+                while (i < len) {
+                    unsigned char c = (unsigned char) utf8_buf[i];
+                    size_t need = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0) ? 2 : ((c & 0xF0) == 0xE0) ? 3 : ((c & 0xF8) == 0xF0) ? 4 : 1;
+                    if (i + need > len) break;
+                    i += need;
+                }
+                len = i;
+            }
+            if (len > 0) {
+                fmt.feed(utf8_buf.substr(0, len));
+                utf8_buf.erase(0, len);
+            }
+        };
+
         const bool stream_live = (params.verify_mode == "off" || params.verify_mode == "none");
         if (stream_live) {
             req.on_token = [&](int32_t tok, const Telemetry &) -> bool {
                 if (g_cancel_req.load()) return false;
-                fmt.feed(eng->tokenizer().decode(tok));
+                utf8_buf += eng->tokenizer().decode(tok);
+                flush_utf8(false);
                 return !g_cancel_req.load();
             };
         } else {
@@ -583,6 +604,7 @@ int run_interactive_cli(ModelManager & mgr,
         double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         g_in_generation.store(false);
 
+        flush_utf8(true);
         if (!stream_live && res.ok && !res.text.empty()) {
             fmt.feed(res.text);
         }

@@ -116,14 +116,51 @@ bool parse_json_string_at(const std::string & s, size_t & i, std::string & out) 
 }
 
 size_t find_json_key(const std::string & json, const std::string & key) {
-    const std::string needle = "\"" + key + "\"";
-    size_t pos = 0;
-    while ((pos = json.find(needle, pos)) != std::string::npos) {
-        size_t after = skip_ws(json, pos + needle.size());
-        if (after < json.size() && json[after] == ':') return skip_ws(json, after + 1);
-        pos += needle.size();
+    // Match only depth-1 keys of the JSON object (ignoring nested objects/arrays & string values).
+    const size_t n = json.size();
+    size_t i = skip_ws(json, 0);
+    if (i >= n || json[i] != '{') return std::string::npos;
+    i++;
+    int depth = 1;
+    while (i < n && depth > 0) {
+        i = skip_ws(json, i);
+        if (i >= n) break;
+        char c = json[i];
+        if (c == '"') {
+            std::string str;
+            size_t next_i = i;
+            if (!parse_json_string_at(json, next_i, str)) break;
+            size_t after = skip_ws(json, next_i);
+            if (depth == 1 && after < n && json[after] == ':') {
+                if (str == key) return skip_ws(json, after + 1);
+                i = after + 1;
+                continue;
+            }
+            i = next_i;
+            continue;
+        }
+        if (c == '{' || c == '[') depth++;
+        else if (c == '}' || c == ']') depth--;
+        i++;
     }
     return std::string::npos;
+}
+
+// Longest prefix of `s` ending on a complete UTF-8 codepoint boundary (prevents split-BPE emoji U+FFFD).
+size_t utf8_complete_prefix_len(const std::string & s) {
+    size_t i = 0, n = s.size();
+    while (i < n) {
+        unsigned char c = (unsigned char) s[i];
+        size_t need = 1;
+        if (c < 0x80) need = 1;
+        else if ((c & 0xE0) == 0xC0) need = 2;
+        else if ((c & 0xF0) == 0xE0) need = 3;
+        else if ((c & 0xF8) == 0xF0) need = 4;
+        else { i++; continue; }
+        if (i + need > n) break;
+        i += need;
+    }
+    return i;
 }
 
 bool json_get_str(const std::string & json, const std::string & key, std::string & out) {
@@ -439,7 +476,7 @@ void HttpServer::handle_client(intptr_t sock) {
             safe_default_model = std::filesystem::path(cfg_.default_model).stem().string();
         }
         std::ostringstream oss;
-        oss << "{\"status\":\"ok\",\"version\":\"1.0.4\",\"active_model\":\"" << json_escape(models_.active_model_id())
+        oss << "{\"status\":\"ok\",\"version\":\"1.0.5\",\"active_model\":\"" << json_escape(models_.active_model_id())
             << "\",\"default_model\":\"" << json_escape(safe_default_model) << "\""
             << ",\"default_thinking\":" << (cfg_.default_params.enable_thinking ? "true" : "false")
             << ",\"default_verify_mode\":\"" << json_escape(cfg_.default_params.verify_mode) << "\""
@@ -592,8 +629,8 @@ void HttpServer::handle_client(intptr_t sock) {
                 return;
             }
 
-            req.on_token = [&](int32_t tok, const Telemetry & tele) -> bool {
-                std::string piece = eng->tokenizer().decode(tok);
+            std::string utf8_buf;
+            auto emit_sse_piece = [&](const std::string & piece, const Telemetry & tele) -> bool {
                 std::ostringstream ev;
                 if (is_chat) {
                     ev << "data: {\"id\":\"" << req_id << "\",\"object\":\"chat.completion.chunk\""
@@ -610,7 +647,20 @@ void HttpServer::handle_client(intptr_t sock) {
                 return send_all(sock, s.data(), s.size());
             };
 
+            req.on_token = [&](int32_t tok, const Telemetry & tele) -> bool {
+                utf8_buf += eng->tokenizer().decode(tok);
+                size_t complete = utf8_complete_prefix_len(utf8_buf);
+                if (complete == 0) return true;
+                std::string ready = utf8_buf.substr(0, complete);
+                utf8_buf.erase(0, complete);
+                return emit_sse_piece(ready, tele);
+            };
+
             GenerationResult res = scheduler_.submit(req);
+            if (!utf8_buf.empty()) {
+                emit_sse_piece(utf8_buf, res.telemetry);
+                utf8_buf.clear();
+            }
             std::ostringstream fin;
             if (is_chat) {
                 fin << "data: {\"id\":\"" << req_id << "\",\"object\":\"chat.completion.chunk\""
