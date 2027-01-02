@@ -365,7 +365,7 @@ void print_banner(const LoopedEngine & eng, const std::string & model_id,
     const std::string rule = make_rule(68);
 
     print_wordmark();
-    std::printf("  %sExternal LoopMoE Inference Engine%s  %s%s%s  %sv1.0.2%s  %s%s%s  %sNorm-Matched RK2 (R=2)%s\n",
+    std::printf("  %sExternal LoopMoE Inference Engine%s  %s%s%s  %sv1.0.3%s  %s%s%s  %sNorm-Matched RK2 (R=2)%s\n",
                 c_dim(), c_reset(), c_dim(), kDot, c_reset(),
                 c_em(), c_reset(), c_dim(), kDot, c_reset(),
                 c_cobalt(), c_reset());
@@ -520,6 +520,7 @@ int run_interactive_cli(ModelManager & mgr,
 
     std::string thought_mode = initial_thought_mode;
     if (thought_mode != "dim" && thought_mode != "hide" && thought_mode != "raw") thought_mode = "dim";
+    params.quiet_logs = !params.verbose;
 
     print_banner(*eng, model_id, params, thought_mode);
 
@@ -649,6 +650,7 @@ int run_interactive_cli(ModelManager & mgr,
 
         std::string input = trim_ws(line);
         if (input.empty()) continue;
+        if (input == "exit" || input == "quit") break;
 
         if (input[0] == '/') {
             std::istringstream iss(input);

@@ -2416,20 +2416,26 @@ void LoopedEngine::generate(const std::vector<int32_t> & prompt_tokens,
         }
     }
     if (exact_logits_hit) {
-        fprintf(stderr, "[ext_loop] kv%s exact prefix+logits hit: %d/%d tokens (0 ms prefill)\n",
-                I.has_ssm ? "+ssm" : "", P, P);
+        if (!req_params.quiet_logs) {
+            fprintf(stderr, "[ext_loop] kv%s exact prefix+logits hit: %d/%d tokens (0 ms prefill)\n",
+                    I.has_ssm ? "+ssm" : "", P, P);
+        }
     } else {
         int prefix_hit = I.kv_mgr.match_prefix(prompt_tokens, kv_key);
         if (I.has_ssm) {
             // SSM recurrent states can only resume from exact snapshot position (or clean 0).
             if (prefix_hit > 0 && prefix_hit == I.kv_mgr.cached_prefix_len() && I.restore_ssm_states(prefix_hit)) {
-                fprintf(stderr, "[ext_loop] kv+ssm prefix snapshot hit: %d/%d tokens reused\n", prefix_hit, P);
+                if (!req_params.quiet_logs) {
+                    fprintf(stderr, "[ext_loop] kv+ssm prefix snapshot hit: %d/%d tokens reused\n", prefix_hit, P);
+                }
             } else {
                 prefix_hit = 0;
                 I.clear_ssm_states();
             }
         } else if (prefix_hit > 0) {
-            fprintf(stderr, "[ext_loop] kv prefix cache hit: %d/%d tokens reused\n", prefix_hit, P);
+            if (!req_params.quiet_logs) {
+                fprintf(stderr, "[ext_loop] kv prefix cache hit: %d/%d tokens reused\n", prefix_hit, P);
+            }
         }
         int pos = prefix_hit;
         while (pos < P) {
@@ -2583,8 +2589,11 @@ void LoopedEngine::generate(const std::vector<int32_t> & prompt_tokens,
                     break;
                 }
                 const int rem_after = req_params.n_predict - (int) tele_.generated.size() - (int) close_ids.size();
-                fprintf(stderr, "[ext_loop] thinking budget reached (%d/%d tok) — auto-closing thought channel (%zu tok injected, %d tok reserved for answer)\n",
-                        (int) tele_.generated.size(), req_params.n_predict, close_ids.size(), std::max(0, rem_after));
+                if (!req_params.quiet_logs) {
+                    fprintf(stderr, "%s[ext_loop] thinking budget reached (%d/%d tok) — auto-closing thought channel (%zu tok injected, %d tok reserved for answer)\n",
+                            on_token ? "\n" : "",
+                            (int) tele_.generated.size(), req_params.n_predict, close_ids.size(), std::max(0, rem_after));
+                }
                 bool inj_ok = true;
                 for (size_t ci = 0; ci < close_ids.size(); ci++) {
                     if ((int) tele_.generated.size() >= req_params.n_predict) { inj_ok = false; break; }
@@ -2642,15 +2651,18 @@ void LoopedEngine::generate(const std::vector<int32_t> & prompt_tokens,
     tele_.decode_rk2_hits   = decode_rk2_hits;
     tele_.thought_truncated = forced_close;
     const double tot = tele_.prefill_ms + tele_.decode_ms;
-    fprintf(stderr, "[ext_loop] generated %d tokens (loop=%s [%d..%d] beta=%.2f%s%s) | "
-            "prefill %.0f ms, decode %.0f ms (%.1f tok/s) | conf: margin=%.2f logp=%.3f H=%.3f low=%d rk2_dec=%d\n",
-            tele_.tokens_decode, active_sched_.preset_name.c_str(),
-            active_sched_.start_layer, active_sched_.end_layer, rk_beta,
-            forced_close ? " thought_trunc" : "",
-            decode_rk2_hits > 0 ? " sel_dec_rk2" : "",
-            tele_.prefill_ms, tele_.decode_ms,
-            tot > 0 ? (double)(P + tele_.tokens_decode) / (tot / 1000.0) : 0.0,
-            tele_.mean_margin, tele_.mean_logprob, tele_.mean_entropy, tele_.low_conf_tokens, decode_rk2_hits);
+    if (!req_params.quiet_logs) {
+        fprintf(stderr, "%s[ext_loop] generated %d tokens (loop=%s [%d..%d] beta=%.2f%s%s) | "
+                "prefill %.0f ms, decode %.0f ms (%.1f tok/s) | conf: margin=%.2f logp=%.3f H=%.3f low=%d rk2_dec=%d\n",
+                on_token ? "\n" : "",
+                tele_.tokens_decode, active_sched_.preset_name.c_str(),
+                active_sched_.start_layer, active_sched_.end_layer, rk_beta,
+                forced_close ? " thought_trunc" : "",
+                decode_rk2_hits > 0 ? " sel_dec_rk2" : "",
+                tele_.prefill_ms, tele_.decode_ms,
+                tot > 0 ? (double)(P + tele_.tokens_decode) / (tot / 1000.0) : 0.0,
+                tele_.mean_margin, tele_.mean_logprob, tele_.mean_entropy, tele_.low_conf_tokens, decode_rk2_hits);
+    }
 }
 
 // ============================================================ forward_logits ==

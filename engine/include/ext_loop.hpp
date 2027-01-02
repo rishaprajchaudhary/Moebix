@@ -228,6 +228,7 @@ struct EngineParams {
     bool  ignore_eos_stop = false;
 
     bool verbose      = false;
+    bool quiet_logs   = false;           // suppress per-turn [ext_loop] stderr logs in interactive chat
     bool bench        = false;
     std::string dump_logits_path;
 };

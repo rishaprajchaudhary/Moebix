@@ -450,9 +450,11 @@ GenerationResult RequestScheduler::submit(const GenerationRequest & req) {
         pass1_tele.verify_branches  = 1;
         pass1_tele.verify_consensus = 1.0;
         pass1_tele.verify_strategy  = "gate_skip";
-        fprintf(stderr, "[ext_loop] verify gate: SKIP (confident Pass-1: margin=%.2f >= %.2f, H=%.3f, low=%d/%d)\n",
-                pass1_tele.mean_margin, req.params.verify_margin_thresh, pass1_tele.mean_entropy,
-                pass1_tele.low_conf_tokens, pass1_tele.tokens_decode);
+        if (!req.params.quiet_logs) {
+            fprintf(stderr, "[ext_loop] verify gate: SKIP (confident Pass-1: margin=%.2f >= %.2f, H=%.3f, low=%d/%d)\n",
+                    pass1_tele.mean_margin, req.params.verify_margin_thresh, pass1_tele.mean_entropy,
+                    pass1_tele.low_conf_tokens, pass1_tele.tokens_decode);
+        }
         res.ok            = true;
         res.telemetry     = std::move(pass1_tele);
         res.text          = std::move(pass1_text);
@@ -521,14 +523,18 @@ GenerationResult RequestScheduler::submit(const GenerationRequest & req) {
                     }
                 }
                 if (top_c * 2 > max_branches) {
-                    fprintf(stderr, "[ext_loop] verify SC early consensus (%d/%d agree) — skipping remaining branch(es)\n",
-                            top_c, max_branches);
+                    if (!req.params.quiet_logs) {
+                        fprintf(stderr, "[ext_loop] verify SC early consensus (%d/%d agree) — skipping remaining branch(es)\n",
+                                top_c, max_branches);
+                    }
                     break;
                 }
                 const int min_trunc_stop = req.params.enable_thinking ? 2 : 3;
                 if ((int) branches.size() >= min_trunc_stop && empty_trunc == (int) branches.size()) {
-                    fprintf(stderr, "[ext_loop] verify SC early stop (all %d branches truncated without answer)\n",
-                            empty_trunc);
+                    if (!req.params.quiet_logs) {
+                        fprintf(stderr, "[ext_loop] verify SC early stop (all %d branches truncated without answer)\n",
+                                empty_trunc);
+                    }
                     break;
                 }
             }
@@ -661,8 +667,10 @@ GenerationResult RequestScheduler::submit(const GenerationRequest & req) {
                     jp.repeat_penalty = std::max(req.params.repeat_penalty, 1.05f);
                     jp.seed           = req.params.seed + 701u;
                 }
-                fprintf(stderr, "[ext_loop] verify SC_JUDGE tie-break: '%s' vs '%s' (%zu branches had no majority)\n",
-                        ans1.c_str(), ans2.c_str(), branches.size());
+                if (!req.params.quiet_logs) {
+                    fprintf(stderr, "[ext_loop] verify SC_JUDGE tie-break: '%s' vs '%s' (%zu branches had no majority)\n",
+                            ans1.c_str(), ans2.c_str(), branches.size());
+                }
                 eng->generate(jids, jp, nullptr);
                 Telemetry jt = eng->telemetry();
                 std::string jtxt = eng->tokenizer().decode(jt.generated);
@@ -675,7 +683,9 @@ GenerationResult RequestScheduler::submit(const GenerationRequest & req) {
                 const bool j_unclosed = has_unclosed_thought(jtxt, j_think_idx);
                 const std::string j_ans = extract_canonical_answer(jtxt, jfin == "length", j_think_idx);
                 if (!jt.generated.empty() && !j_unclosed && !j_ans.empty()) {
-                    fprintf(stderr, "[ext_loop] verify SC_JUDGE picked ans='%s' (fin=%s)\n", j_ans.c_str(), jfin.c_str());
+                    if (!req.params.quiet_logs) {
+                        fprintf(stderr, "[ext_loop] verify SC_JUDGE picked ans='%s' (fin=%s)\n", j_ans.c_str(), jfin.c_str());
+                    }
                     Telemetry out_tele        = jt;
                     out_tele.tokens_prompt    = pass1_tele.tokens_prompt;
                     out_tele.prefill_ms       = total_prefill_ms;
@@ -695,8 +705,10 @@ GenerationResult RequestScheduler::submit(const GenerationRequest & req) {
             }
         }
 
-        fprintf(stderr, "[ext_loop] verify SC done: %zu branches | winner=branch[%zu] ans='%s' consensus=%.2f | total_dec=%d tok\n",
-                branches.size(), best_idx, best_ans.c_str(), consensus, total_decode_tok);
+        if (!req.params.quiet_logs) {
+            fprintf(stderr, "[ext_loop] verify SC done: %zu branches | winner=branch[%zu] ans='%s' consensus=%.2f | total_dec=%d tok\n",
+                    branches.size(), best_idx, best_ans.c_str(), consensus, total_decode_tok);
+        }
 
         Telemetry out_tele        = branches[best_idx].tele;
         out_tele.tokens_prompt    = pass1_tele.tokens_prompt;
@@ -815,8 +827,10 @@ GenerationResult RequestScheduler::submit(const GenerationRequest & req) {
         const bool pass2_worse_trunc = (pass1_fin == "stop") && (rfin == "length" || has_unclosed_thought(rtxt, ref_think_idx));
 
         if (rt.generated.empty() || pass2_worse_trunc) {
-            fprintf(stderr, "[ext_loop] verify REFINE keep pass1 (pass2 %s)\n",
-                    rt.generated.empty() ? "empty" : "truncated");
+            if (!req.params.quiet_logs) {
+                fprintf(stderr, "[ext_loop] verify REFINE keep pass1 (pass2 %s)\n",
+                        rt.generated.empty() ? "empty" : "truncated");
+            }
             pass1_tele.prefill_ms      += rt.prefill_ms;
             pass1_tele.decode_ms       += rt.decode_ms;
             pass1_tele.tokens_decode   += rt.tokens_decode;
@@ -831,8 +845,10 @@ GenerationResult RequestScheduler::submit(const GenerationRequest & req) {
             return res;
         }
 
-        fprintf(stderr, "[ext_loop] verify REFINE done: pass1=%d tok (margin=%.2f) -> pass2=%d tok (margin=%.2f)\n",
-                pass1_tele.tokens_decode, pass1_tele.mean_margin, rt.tokens_decode, rt.mean_margin);
+        if (!req.params.quiet_logs) {
+            fprintf(stderr, "[ext_loop] verify REFINE done: pass1=%d tok (margin=%.2f) -> pass2=%d tok (margin=%.2f)\n",
+                    pass1_tele.tokens_decode, pass1_tele.mean_margin, rt.tokens_decode, rt.mean_margin);
+        }
 
         Telemetry out_tele        = rt;
         out_tele.tokens_prompt    = pass1_tele.tokens_prompt;
