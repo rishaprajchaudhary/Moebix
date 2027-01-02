@@ -1071,9 +1071,10 @@ std::string Tokenizer::apply_chat_template(const std::vector<ChatMessage> & mess
         return out;
     }
     if (use_harmony()) {
-        // Exact Harmony system prompt from embedded gpt-oss tokenizer.chat_template:
-        // preserves Reasoning effort and valid channel declaration (analysis, commentary, final).
-        const std::string effort = enable_thinking ? "high" : "medium";
+        // Exact Harmony system prompt from embedded gpt-oss tokenizer.chat_template.
+        // When enable_thinking=false, use minimal effort and pre-close an empty analysis
+        // channel so the model writes directly into the final answer channel (0 thought tokens).
+        const std::string effort = enable_thinking ? "high" : "low";
         out += "<|start|>system<|message|>"
                "You are ChatGPT, a large language model trained by OpenAI.\n"
                "Knowledge cutoff: 2024-06\n"
@@ -1098,7 +1099,9 @@ std::string Tokenizer::apply_chat_template(const std::vector<ChatMessage> & mess
                 out += "<|start|>" + m.role + "<|message|>" + m.content + "<|end|>";
             }
         }
-        out += "<|start|>assistant";
+        out += enable_thinking
+             ? "<|start|>assistant"
+             : "<|start|>assistant<|channel|>analysis<|message|><|end|><|start|>assistant<|channel|>final<|message|>";
         return out;
     }
     if (use_llama4()) {
@@ -1154,7 +1157,7 @@ std::string Tokenizer::apply_chat_template(const std::vector<ChatMessage> & mess
                 out += nl_after ? "<|im_start|>assistant\n<think>\n"
                                 : "<|im_start|>assistant\n<think>";
             } else {
-                out += "<|im_start|>assistant\n<think></think>";
+                out += "<|im_start|>assistant\n<think>\n</think>\n\n";
             }
         } else {
             out += "<|im_start|>assistant\n";
